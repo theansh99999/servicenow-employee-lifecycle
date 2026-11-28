@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sys_script">
+    <sys_script action="INSERT_OR_UPDATE">
+        <abort_action>false</abort_action>
+        <access>package_private</access>
+        <action_delete>false</action_delete>
+        <action_insert>true</action_insert>
+        <action_query>false</action_query>
+        <action_update>true</action_update>
+        <active>true</active>
+        <add_message>false</add_message>
+        <advanced>true</advanced>
+        <change_fields>false</change_fields>
+        <client_callable>false</client_callable>
+        <collection>x_1925675_employ_0_application</collection>
+        <condition/>
+        <description/>
+        <execute_function>false</execute_function>
+        <filter_condition/>
+        <is_rest>false</is_rest>
+        <message/>
+        <name>EL - Application transition guard</name>
+        <order>100</order>
+        <priority>100</priority>
+        <rest_method/>
+        <rest_method_text/>
+        <rest_service/>
+        <rest_service_text/>
+        <rest_variables/>
+        <role_conditions/>
+        <script><![CDATA[(function executeRule(current, previous) {
+    var isHR = gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin");
+    var prevStage = previous ? ("" + previous.u_stage) : "";
+    var newStage = "" + current.u_stage;
+    if (current.operation() != "insert" && (prevStage == "rejected" || prevStage == "offboarded")) {
+        gs.addErrorMessage("EL demo: terminal stage locked."); current.setAbortAction(true); return;
+    }
+    if (current.operation() == "insert" && !isHR) {
+        if (newStage != "applied") { gs.addErrorMessage("EL demo: must start at applied."); current.setAbortAction(true); return; }
+        var cand = new GlideRecord("x_1925675_employ_0_candidate");
+        var candidateExists = cand.get("" + current.u_candidate);
+        // One-use intake authority is minted only by the validated careers controller.
+        var intake = "" + gs.getSession().getClientData("el_guest_intake");
+        gs.getSession().putClientData("el_guest_intake", "");
+        var guestOK = gs.getUserName() == "guest" && candidateExists && !cand.getValue("u_user")
+            && ("" + gs.getSession().getClientData("el_guest_candidate")) == ("" + current.u_candidate)
+            && intake == (("" + current.u_candidate) + ":" + ("" + current.u_job));
+        var candOK = candidateExists && ((("" + cand.u_user) == ("" + gs.getUserID())) || guestOK);
+        if (!candOK) { gs.addErrorMessage("EL demo: candidate mismatch."); current.setAbortAction(true); return; }
+        var job = new GlideRecord("x_1925675_employ_0_job");
+        if (!job.get("" + current.u_job) || ("" + job.u_status) != "published") { gs.addErrorMessage("EL demo: job not open."); current.setAbortAction(true); return; }
+        if (("" + current.u_offer) != "" || ("" + current.u_offboard_confirmed) == "true" || ("" + current.u_rejection_reason) != "" || ("" + current.u_joining_date) != "") {
+            gs.addErrorMessage("EL demo: no privileged fields on intake."); current.setAbortAction(true); return;
+        }
+        return;
+    }
+    if (current.operation() == "update" && !isHR) {
+        gs.addErrorMessage("EL demo: candidates cannot edit applications after submission."); current.setAbortAction(true); return;
+    }
+    if(newStage=='offboarded'){var ck='el_exit_close',expectedClose=(''+gs.getUserID())+':'+current.getUniqueValue(),got=''+gs.getSession().getClientData(ck);gs.getSession().putClientData(ck,'');if(prevStage!='offboarding'||!isHR||got!=expectedClose||!new ElExitDemo().ready(current.getUniqueValue())){gs.addErrorMessage('EL demo: use HR exit closure after all returns and tasks.');current.setAbortAction(true);}return;}
+    var joiningNow=new GlideDateTime(); joiningNow.addSeconds(19800);
+    if(newStage=="joined" && (""+current.u_joining_date)>(""+joiningNow.getDate())) {gs.addErrorMessage("Future starts must be scheduled, not marked Joined.");current.setAbortAction(true);return;}
+    if (newStage == prevStage) { return; }
+    if (!isHR) { gs.addErrorMessage("EL demo: only HR can change the application stage."); current.setAbortAction(true); return; }
+    if (newStage == "rejected") {
+        if (prevStage == "joined" || prevStage == "offboarding" || prevStage == "offboarded") { gs.addErrorMessage("EL demo: cannot reject after joining; use offboarding."); current.setAbortAction(true); }
+        return;
+    }
+    if (newStage == "offboarding") {
+        // One-use server authorization minted by the explicit UI action, bound to user and record.
+        var key = "el_offboard_authority";
+        var expected = (""+gs.getUserID())+":"+(""+current.sys_id);
+        var granted = "";
+        try { granted = ""+gs.getSession().getClientData(key); gs.getSession().putClientData(key, ""); }
+        catch (authError) { gs.addErrorMessage("EL demo: offboard authorization unavailable."); current.setAbortAction(true); return; }
+        if (prevStage != "joined" || granted != expected) {
+            gs.addErrorMessage("EL demo: offboarding requires a fresh EL Offboard action authorization."); current.setAbortAction(true); return;
+        }
+        current.u_offboard_confirmed = true;
+        return;
+    }
+})(current, previous);]]></script>
+        <sys_class_name>sys_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 04:52:01</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_domain_path>/</sys_domain_path>
+        <sys_id>2ab15cb4471c53102c35dbe4116d43f0</sys_id>
+        <sys_mod_count>11</sys_mod_count>
+        <sys_name>EL - Application transition guard</sys_name>
+        <sys_overrides/>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_2ab15cb4471c53102c35dbe4116d43f0</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 16:58:15</sys_updated_on>
+        <template/>
+        <when>before</when>
+    </sys_script>
+    <sys_translated_text action="delete_multiple" query="documentkey=2ab15cb4471c53102c35dbe4116d43f0"/>
+</record_update>

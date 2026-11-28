@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sys_script">
+    <sys_script action="INSERT_OR_UPDATE">
+        <abort_action>false</abort_action>
+        <access>package_private</access>
+        <action_delete>false</action_delete>
+        <action_insert>true</action_insert>
+        <action_query>false</action_query>
+        <action_update>true</action_update>
+        <active>true</active>
+        <add_message>false</add_message>
+        <advanced>true</advanced>
+        <change_fields>false</change_fields>
+        <client_callable>false</client_callable>
+        <collection>x_1925675_employ_0_offer</collection>
+        <condition/>
+        <description/>
+        <execute_function>false</execute_function>
+        <filter_condition/>
+        <is_rest>false</is_rest>
+        <message/>
+        <name>EL offer guard (demo)</name>
+        <order>100</order>
+        <priority>100</priority>
+        <rest_method/>
+        <rest_method_text/>
+        <rest_service/>
+        <rest_service_text/>
+        <rest_variables/>
+        <role_conditions/>
+        <script><![CDATA[(function executeRule(current, previous) {
+    function deny(msg){gs.addErrorMessage('EL demo: '+msg);current.setAbortAction(true);}
+    var hr=gs.getUser().hasRole('x_1925675_employ_0.hr')||gs.getUser().hasRole('admin');
+    var mgr=gs.getUser().hasRole('x_1925675_employ_0.hr_manager');
+    var ns=''+current.u_status, ps=previous?(''+previous.u_status):'';
+    if(current.operation()=='insert'){
+        if(!hr||ns!='draft'){deny('new offers must be HR-created drafts.');return;}
+        return;
+    }
+    var isResponse=current.u_status.changes() && (ns=='accepted'||ns=='declined') && ps=='sent';
+    if(!hr || isResponse){
+        var a=new GlideRecord('x_1925675_employ_0_application');
+        if(!a.get(''+current.u_application)){deny('offer not found.');return;}
+        var c=new GlideRecord('x_1925675_employ_0_candidate');
+        if(!c.get(''+a.u_candidate)){deny('not your offer.');return;}
+        // Guest offer ownership is fixed by the server session, never by a form-supplied candidate.
+        var own = (''+c.u_user)==(''+gs.getUserID());
+        if(!c.getValue('u_user') && (''+c.sys_id)==(''+gs.getSession().getClientData('el_guest_candidate'))){own=true;}
+        if(!own){deny('not your offer.');return;}
+        var locked=['u_application','u_amount','u_joining_date','u_approver','u_approved_on','u_approval_note','u_joining_confirmed_on'];
+        for(var f=0;f<locked.length;f++){if(current[locked[f]].changes()){deny('only an offer response is permitted.');return;}}
+        if(!current.u_status.changes()||ps!='sent'||(ns!='accepted'&&ns!='declined')){deny('only a sent offer can be accepted or declined once.');return;}
+        var expected=(''+current.sys_id)+':'+ns;
+        var confirmed=''+gs.getSession().getClientData('el_offer_confirmed');
+        gs.getSession().putClientData('el_offer_confirmed','');
+        if(confirmed!=expected){deny('explicit confirmation is required on the status page.');return;}
+        return;
+    }
+    if(current.u_application.changes()){deny('offer application cannot change.');return;}
+    if(current.u_amount.changes()&&ps!='draft'&&ps!='approval_rejected'){deny('amount is locked after submission; revise a draft for reapproval.');return;}
+    if(current.u_approver.changes()||current.u_approved_on.changes()||current.u_approval_note.changes()){
+        if(!mgr||ps!='pending_approval'||(ns!='approved'&&ns!='approval_rejected')){deny('only the HR manager may record approval.');return;}
+    }
+    if(current.u_status.changes()){
+        var ok=(ps=='draft'&&ns=='pending_approval')||(ps=='approval_rejected'&&ns=='pending_approval')||(ps=='pending_approval'&&(ns=='approved'||ns=='approval_rejected')&&mgr)||(ps=='approved'&&ns=='sent')||(ps=='accepted'&&ns=='joined');
+        if(!ok && ps=='joined' && ns=='accepted' && gs.hasRole('admin') && (''+previous.u_joining_date)>new GlideDateTime().getDate() && (''+gs.getSession().getClientData('el_joining_replan'))==current.getUniqueValue()){ok=true;gs.getSession().putClientData('el_joining_replan','');}
+        if(!ok){deny('invalid offer transition or manager approval required.');return;}
+        if(ns=='approved'&&((''+current.u_approver)!=(''+gs.getUserID())||(''+current.u_approved_on)=='')){deny('approval must record the deciding manager and time.');return;}
+        var joinNow=new GlideDateTime();joinNow.addSeconds(19800);if(ns=='joined'&&(''+current.u_joining_date)>(''+joinNow.getDate())){deny('future starts must be scheduled, not marked Joined.');return;}
+        if(ns=='joined'&&(''+current.u_joining_date)==''){deny('joining date is required.');return;}
+    }
+})(current, previous);]]></script>
+        <sys_class_name>sys_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 10:50:21</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_domain_path>/</sys_domain_path>
+        <sys_id>9fb365b847d493102c35dbe4116d436e</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>EL offer guard (demo)</sys_name>
+        <sys_overrides/>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_9fb365b847d493102c35dbe4116d436e</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 17:24:55</sys_updated_on>
+        <template/>
+        <when>before</when>
+    </sys_script>
+    <sys_translated_text action="delete_multiple" query="documentkey=9fb365b847d493102c35dbe4116d436e"/>
+</record_update>

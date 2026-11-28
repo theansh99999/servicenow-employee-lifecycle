@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="ecd01034471c53102c35dbe4116d4368" label="El Offer" max_length="40" name="x_1925675_employ_0_offer" type="collection">
+        <element label="Approval note" max_length="200" name="u_approval_note" type="string"/>
+        <element label="Candidate response note" max_length="200" name="u_response_note" type="string"/>
+        <element label="Joining date" max_length="40" name="u_joining_date" type="glide_date"/>
+        <element label="Approved by" max_length="32" name="u_approver" reference="sys_user" type="reference"/>
+        <element label="Approved on" max_length="40" name="u_approved_on" type="glide_date_time"/>
+        <element label="Joining confirmed on" max_length="40" name="u_joining_confirmed_on" type="glide_date_time"/>
+        <element choice="1" label="Status" max_length="40" name="u_status" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Sent" sequence="4" value="sent"/>
+                <element inactive_on_update="false" label="Declined" sequence="6" value="declined"/>
+                <element inactive_on_update="false" label="Pending approval" sequence="2" value="pending_approval"/>
+                <element inactive_on_update="false" label="Accepted" sequence="5" value="accepted"/>
+                <element inactive_on_update="false" label="Joined" sequence="70" value="joined"/>
+                <element inactive_on_update="false" label="Draft" sequence="1" value="draft"/>
+                <element inactive_on_update="false" label="Approved" sequence="3" value="approved"/>
+                <element inactive_on_update="false" label="Approval rejected" sequence="35" value="approval_rejected"/>
+            </choice>
+        </element>
+        <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
+        <element label="Offer amount" max_length="40" name="u_amount" type="integer"/>
+        <index name="index">
+            <element name="u_application"/>
+        </index>
+        <index name="index2">
+            <element name="u_approver"/>
+        </index>
+    </element>
+</database>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="58d0dcf0471c53102c35dbe4116d43c4" label="El Application" max_length="40" name="x_1925675_employ_0_application" type="collection">
+        <element label="Selection reason" max_length="1000" name="u_selection_reason" type="string"/>
+        <element label="Offer" max_length="32" name="u_offer" reference="x_1925675_employ_0_offer" type="reference"/>
+        <element label="Job" max_length="32" name="u_job" reference="x_1925675_employ_0_job" type="reference"/>
+        <element label="Offboard confirmed by HR" max_length="40" name="u_offboard_confirmed" type="boolean"/>
+        <element label="Joining date" max_length="40" name="u_joining_date" type="glide_date"/>
+        <element label="Candidate" max_length="32" name="u_candidate" reference="x_1925675_employ_0_candidate" type="reference"/>
+        <element choice="1" label="Stage" max_length="40" name="u_stage" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Offboarded" sequence="7" value="offboarded"/>
+                <element inactive_on_update="false" label="Test" sequence="2" value="test"/>
+                <element inactive_on_update="false" label="Joined" sequence="5" value="joined"/>
+                <element inactive_on_update="false" label="Interview" sequence="3" value="interview"/>
+                <element inactive_on_update="false" label="Rejected" sequence="6" value="rejected"/>
+                <element inactive_on_update="false" label="Applied" sequence="1" value="applied"/>
+                <element inactive_on_update="false" label="Offer" sequence="4" value="offer"/>
+                <element inactive_on_update="false" label="Offboarding" sequence="65" value="offboarding"/>
+            </choice>
+        </element>
+        <element label="Rejection reason" max_length="1000" name="u_rejection_reason" type="string"/>
+        <element label="Status detail" max_length="500" name="u_status_detail" type="string"/>
+        <index name="index">
+            <element name="u_candidate"/>
+        </index>
+        <index name="index2">
+            <element name="u_job"/>
+        </index>
+        <index name="index3">
+            <element name="u_offer"/>
+        </index>
+    </element>
+</database>

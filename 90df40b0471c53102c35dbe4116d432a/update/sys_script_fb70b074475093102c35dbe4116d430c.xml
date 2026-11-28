@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sys_script">
+    <sys_script action="INSERT_OR_UPDATE">
+        <abort_action>false</abort_action>
+        <access>package_private</access>
+        <action_delete>false</action_delete>
+        <action_insert>true</action_insert>
+        <action_query>false</action_query>
+        <action_update>true</action_update>
+        <active>true</active>
+        <add_message>false</add_message>
+        <advanced>true</advanced>
+        <change_fields>false</change_fields>
+        <client_callable>false</client_callable>
+        <collection>x_1925675_employ_0_test_result</collection>
+        <condition/>
+        <description/>
+        <execute_function>false</execute_function>
+        <filter_condition/>
+        <is_rest>false</is_rest>
+        <message/>
+        <name>EL - Test result guard</name>
+        <order>100</order>
+        <priority>100</priority>
+        <rest_method/>
+        <rest_method_text/>
+        <rest_service/>
+        <rest_service_text/>
+        <rest_variables/>
+        <role_conditions/>
+        <script><![CDATA[(function executeRule(current, previous) {
+    // Phase 3 guard (test results): only HR/admin may create test records or edit them freely.
+    // A candidate may only SUBMIT ANSWERS on their own still-pending test. Score and pass/fail
+    // are recomputed server-side here; any client-supplied status/score is rejected, never trusted.
+    // The mock page marks answer submissions so signed-in public applicants are scored too.
+    var pageSubmit = "" + gs.getSession().getClientData("el_mock_test_submit");
+    gs.getSession().putClientData("el_mock_test_submit", "");
+    var isPageSubmit = current.operation() == "update" && pageSubmit == ("" + current.sys_id);
+    if (!isPageSubmit && (gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin"))) { return; }
+    if (!isPageSubmit && gs.getUser().hasRole("x_1925675_employ_0.test_integration")) {
+        // Least-privilege external integration role: may ONLY complete a still-pending test -
+        // update (never insert) where status goes sent -> passed|failed and no other business
+        // field changes. Everything else is aborted, including direct table API writes.
+        var allowedFields = current.u_score.changes() || current.u_status.changes() || current.u_completed_at.changes() || current.u_completion_nonce.changes();
+        var onlyResultFields = allowedFields &&
+            !current.u_application.changes() && !current.u_token.changes() && !current.u_link.changes() &&
+            !current.u_sent_at.changes() && !current.u_answers.changes();
+        var toResult = ("" + current.u_status) == "passed" || ("" + current.u_status) == "failed";
+        var scoreNum = parseInt(current.u_score, 10);
+        var scoreOk = !isNaN(scoreNum) && scoreNum >= 0 && scoreNum <= 100;
+        var wasSent = ("" + previous.u_status) == "sent";
+        var extRow = ("" + current.u_token).indexOf("ext-") == 0;
+        var modeOn = ("" + gs.getProperty("x_1925675_employ_0.test.mode", "mock")) == "rest" && ("" + gs.getProperty("x_1925675_employ_0.test.endpoint_url", "")).indexOf("https://") == 0;
+        if (current.operation() == "update" && onlyResultFields && toResult && wasSent && scoreOk && extRow && modeOn) { return; }
+        gs.addErrorMessage("EL demo: the integration role may only record results on pending tests.");
+        current.setAbortAction(true); return;
+    }
+    if (current.operation() == "insert") {
+        gs.addErrorMessage("EL demo: only HR can create test records.");
+        current.setAbortAction(true); return;
+    }
+    var a = new GlideRecord("x_1925675_employ_0_application");
+    var own = false;
+    if (a.get("" + current.getValue("u_application"))) {
+        var c = new GlideRecord("x_1925675_employ_0_candidate");
+        if (c.get("" + a.getValue("u_candidate"))) {
+            own = ("" + c.getValue("u_user")) == ("" + gs.getUserID());
+            if (gs.getUserName() == "guest" || (isPageSubmit && !c.getValue("u_user"))) {
+                // One-use authority is bound to the session candidate and this pending test.
+                var approval = "" + gs.getSession().getClientData("el_guest_test_submit");
+                gs.getSession().putClientData("el_guest_test_submit", "");
+                own = !c.getValue("u_user") && ("" + c.sys_id) == ("" + gs.getSession().getClientData("el_guest_candidate")) && approval == ("" + current.sys_id);
+            }
+        }
+    }
+    var answersOnly = current.u_answers.changes() &&
+        !current.u_application.changes() && !current.u_token.changes() && !current.u_link.changes() &&
+        !current.u_sent_at.changes() && !current.u_status.changes() && !current.u_score.changes() &&
+        !current.u_completed_at.changes() && !current.u_completion_nonce.changes();
+    var prevSent = ("" + previous.u_status) == "sent";
+    if (!own || !answersOnly || !prevSent) {
+        gs.addErrorMessage("EL demo: you can only submit answers to your own pending test.");
+        current.setAbortAction(true); return;
+    }
+    var ad = new ElTestAdapter();
+    var ans = [];
+    try { ans = JSON.parse("" + current.u_answers); } catch (e) { ans = []; }
+    var score = ad.scoreAnswers(ans);
+    current.u_score = score;
+    current.u_status = score >= ad.PASS_MARK ? "passed" : "failed";
+    current.u_completed_at = new GlideDateTime();
+})(current, previous);]]></script>
+        <sys_class_name>sys_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:06:28</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_domain_path>/</sys_domain_path>
+        <sys_id>fb70b074475093102c35dbe4116d430c</sys_id>
+        <sys_mod_count>9</sys_mod_count>
+        <sys_name>EL - Test result guard</sys_name>
+        <sys_overrides/>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_fb70b074475093102c35dbe4116d430c</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 13:02:34</sys_updated_on>
+        <template/>
+        <when>before</when>
+    </sys_script>
+    <sys_translated_text action="delete_multiple" query="documentkey=fb70b074475093102c35dbe4116d430c"/>
+</record_update>

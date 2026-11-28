@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_scope_privilege">
+    <sys_scope_privilege action="DELETE">
+        <operation>read</operation>
+        <source_scope display_value="Employee Lifecycle (Demo)">90df40b0471c53102c35dbe4116d432a</source_scope>
+        <status>allowed</status>
+        <sys_class_name>sys_scope_privilege</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:09:37</sys_created_on>
+        <sys_id>8e31b0f4475093102c35dbe4116d430f</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>sys_user_role</sys_name>
+        <sys_package display_value="Employee Lifecycle (Demo)" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle (Demo)">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_scope_privilege_8e31b0f4475093102c35dbe4116d430f</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 08:19:00</sys_updated_on>
+        <target_name>sys_user_role</target_name>
+        <target_scope display_value="Global">global</target_scope>
+        <target_type>sys_script_table</target_type>
+    </sys_scope_privilege>
+    <sys_update_version action="INSERT_OR_UPDATE">
+        <action>DELETE</action>
+        <application display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</application>
+        <file_path/>
+        <instance_id>edd6926493145758401cddd548373c14</instance_id>
+        <instance_name>dev462887</instance_name>
+        <merge_base/>
+        <name>sys_scope_privilege_8e31b0f4475093102c35dbe4116d430f</name>
+        <payload><![CDATA[<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_scope_privilege"><sys_scope_privilege action="INSERT_OR_UPDATE"><operation>read</operation><source_scope display_value="Employee Lifecycle (Demo)">90df40b0471c53102c35dbe4116d432a</source_scope><status>allowed</status><sys_class_name>sys_scope_privilege</sys_class_name><sys_created_by>admin</sys_created_by><sys_created_on>2026-10-30 07:09:37</sys_created_on><sys_id>8e31b0f4475093102c35dbe4116d430f</sys_id><sys_mod_count>1</sys_mod_count><sys_name>sys_user_role</sys_name><sys_package display_value="Employee Lifecycle (Demo)" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package><sys_policy/><sys_scope display_value="Employee Lifecycle (Demo)">90df40b0471c53102c35dbe4116d432a</sys_scope><sys_update_name>sys_scope_privilege_8e31b0f4475093102c35dbe4116d430f</sys_update_name><sys_updated_by>admin</sys_updated_by><sys_updated_on>2026-10-30 08:19:00</sys_updated_on><target_name>sys_user_role</target_name><target_scope display_value="Global">global</target_scope><target_type>sys_script_table</target_type></sys_scope_privilege></record_update>]]></payload>
+        <payload_hash>-1871989687</payload_hash>
+        <record_name>sys_user_role</record_name>
+        <reverted_from/>
+        <source>14df40b0471c53102c35dbe4116d4361</source>
+        <source_table>sys_update_set</source_table>
+        <state>previous</state>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 08:19:01</sys_created_on>
+        <sys_id>661189b447d093102c35dbe4116d43bf</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_recorded_at>1a18be40dbf0000001</sys_recorded_at>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 08:19:01</sys_updated_on>
+        <type>Cross scope privilege</type>
+        <update_guid>ea1149b42ad093109349f29582c92f0a</update_guid>
+        <update_guid_history>ea1149b42ad093109349f29582c92f0a:-1871989687,0231b0f4a350931028f4195f25f94513:-1794609542</update_guid_history>
+    </sys_update_version>
+    <sys_metadata_delete action="INSERT_OR_UPDATE">
+        <sys_audit_delete/>
+        <sys_class_name>sys_metadata_delete</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 08:51:45</sys_created_on>
+        <sys_db_object display_value="" name="sys_scope_privilege">sys_scope_privilege</sys_db_object>
+        <sys_id>3056fd4dd9344da49adb18ca00a6e2e9</sys_id>
+        <sys_metadata>8e31b0f4475093102c35dbe4116d430f</sys_metadata>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>sys_user_role</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_parent/>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_scope_delete display_value="">0401d4fc4712406882468428c2564790</sys_scope_delete>
+        <sys_update_name>sys_scope_privilege_8e31b0f4475093102c35dbe4116d430f</sys_update_name>
+        <sys_update_version display_value="sys_scope_privilege_8e31b0f4475093102c35dbe4116d430f">661189b447d093102c35dbe4116d43bf</sys_update_version>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 08:51:45</sys_updated_on>
+    </sys_metadata_delete>
+</record_update>

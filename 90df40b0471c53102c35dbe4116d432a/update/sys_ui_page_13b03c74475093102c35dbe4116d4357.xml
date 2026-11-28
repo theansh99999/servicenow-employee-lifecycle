@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_interviewer.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:g2="null">
+<g:evaluate var="jvar_ctx" object="true">
+    // EL demo interviewer console (Phase 3): assigned interviews + scorecard capture.
+    // Demo-only: synthetic people; notifications are simulated log rows, nothing is emailed.
+
+
+    // Stepwise ACL-enforced display lookups (scoped GRS multi-level dot-walks are fenced post-flush).
+    function elIvCandName(q) {
+        // Plain records resolve the interview->application->candidate RELATIONSHIP only (scoped
+        // reference traversal is fenced post-flush); the candidate NAME is read via GlideRecordSecure,
+        // so the assigned-interviewer ACL still decides what content is visible.
+        try {
+            var qp = new GlideRecord("x_1925675_employ_0_interview");
+            if (!qp.get("" + q.sys_id)) { return "(restricted)"; }
+            var a = new GlideRecord("x_1925675_employ_0_application");
+            if (!a.get("" + qp.u_application)) { return "(restricted)"; }
+            var c = new GlideRecordSecure("x_1925675_employ_0_candidate");
+            return c.get("" + a.u_candidate) ? ("" + c.getDisplayValue("u_name")) : "(restricted)";
+        } catch (e) { return "(restricted)"; }
+    }
+    function elIvJobTitle(q) {
+        try {
+            var qp = new GlideRecord("x_1925675_employ_0_interview");
+            if (!qp.get("" + q.sys_id)) { return "(restricted)"; }
+            var a = new GlideRecord("x_1925675_employ_0_application");
+            if (!a.get("" + qp.u_application)) { return "(restricted)"; }
+            var j = new GlideRecordSecure("x_1925675_employ_0_job");
+            return j.get("" + a.u_job) ? ("" + j.getDisplayValue("u_title")) : "(restricted)";
+        } catch (e) { return "(restricted)"; }
+    }
+    // Field-level ACL assertion: every user-authored field must be individually writable.
+    // === FIELD AUTHORIZATION BASIS (audit 2026-10-30, this PDI) ===
+    // ACLs: no sys_security_acl row names this app's tables or fields. The only matching rules are
+    // the instance wildcard ACLs ("*" write/delete, "*.*" create): active, empty role lists, scripts
+    // gating on glide.sm.default_mode / GlideSecurityManager, admin_overrides set on the "*" rules.
+    // Record-level canWrite()/canCreate() reflects that governing decision and stays the primary check.
+    // No global ACL was or will be modified for this demo.
+    // Dictionary: every allowlisted field is active with read_only=0. (Audit caught a schema bug:
+    // interview.u_status does not exist - it was dropped from the schedule insert; isValidField
+    // fails closed on unknown fields.)
+    // Platform sentinel: this PDI returns a null GlideElement from getElement() for some valid fields
+    // (probe: all interview fields on an initialized record; u_feedback_score/u_feedback_notes,
+    // u_rejection_reason, u_selection_reason even on loaded records; storage writes verified to
+    // persist). When an element exists we require el.canWrite(). When the sentinel appears we fail
+    // closed on isValidField and rely on the record-level check plus the exact table+fields+operation
+    // allowlist in the per-operation function. There is no shared/reusable field helper.
+    // UPDATE interview {u_outcome, u_feedback_score, u_feedback_notes} - interviewer scorecard. Call-site preconditions: interviewer role; signed-in user is the assigned interviewer (ownership); current outcome == pending; score is an integer 1-10; notes non-empty.
+    function authzScorecard(iv) {
+        var F = ["u_outcome", "u_feedback_score", "u_feedback_notes"];
+        for (var i = 0; i &lt; F.length; i++) {
+            var el = iv.getElement(F[i]);
+            if (el) { if (!el.canWrite()) { return false; } }
+            else if (!iv.isValidField(F[i])) { return false; }
+        }
+        return true;
+    }
+    var ctx = { msg: "", err: "", bg: "#e6f4e6", isIv: false, ctoken: "", n: 0 };
+    for (var k0 = 0; k0 &lt; 6; k0++) { ctx["i"+k0+"id"]=""; ctx["i"+k0+"c"]=""; ctx["i"+k0+"j"]=""; ctx["i"+k0+"w"]=""; ctx["i"+k0+"o"]=""; ctx["i"+k0+"od"]=""; ctx["i"+k0+"s"]=""; }
+    try {
+        ctx.isIv = gs.getUser().hasRole("x_1925675_employ_0.interviewer") || gs.getUser().hasRole("admin");
+        var action = "" + RP.getParameterValue("sysparm_action");
+        if (action != "score") { var nt = GlideSecureRandomUtil.getSecureRandomString(32); gs.getSession().putClientData("el_iv_token", nt); ctx.ctoken = nt; }
+        else { ctx.ctoken = "" + gs.getSession().getClientData("el_iv_token"); }
+        if (!ctx.isIv) {
+            ctx.msg = "Interviewer access only."; ctx.bg = "#f4e6e6";
+        } else if (action == "score") {
+            if (!ctx.ctoken || ("" + RP.getParameterValue("el_token")) != ctx.ctoken) { ctx.msg = "Session check failed. Reload the page and try again."; ctx.bg = "#f4e6e6"; }
+            else {
+                var ivId = "" + RP.getParameterValue("interview_id");
+                var outcome = "" + RP.getParameterValue("outcome");
+                var score = parseInt("" + RP.getParameterValue("score"));
+                var notes = ("" + RP.getParameterValue("notes")).substring(0, 400);
+                var iv = new GlideRecordSecure("x_1925675_employ_0_interview");
+                if (!iv.get(ivId)) { ctx.msg = "Interview not found (or not assigned to you)."; ctx.bg = "#f4e6e6"; }
+                // Ownership double-check via a plain record: reading the sys_user reference value only
+                // (no target read - cross-scope sys_user is fenced), so it cannot leak user content.
+                else if ((function() { try { var ivp = new GlideRecord("x_1925675_employ_0_interview"); return !ivp.get(ivId) || (("" + ivp.u_interviewer) != ("" + gs.getUserID())); } catch (e) { return true; } })()) { ctx.msg = "This interview is not assigned to you."; ctx.bg = "#f4e6e6"; }
+                else if (iv.getValue("u_outcome") != "pending") { ctx.msg="Only a pending interview can receive a scorecard. Refresh the page."; ctx.bg="#f4e6e6"; }
+                else if (outcome != "pass" &amp;&amp; outcome != "fail") { ctx.msg = "Outcome must be pass or fail."; ctx.bg = "#f4e6e6"; }
+                else if (isNaN(score) || score &lt; 1 || score &gt; 10) { ctx.msg = "Score must be 1 to 10."; ctx.bg = "#f4e6e6"; }
+                else if (notes == "" || notes == "null") { ctx.msg = "Please add scorecard notes (selection or rejection reason)."; ctx.bg = "#f4e6e6"; }
+                else if (!iv.canWrite() || !authzScorecard(iv)) { ctx.msg = "Not permitted to update this interview."; ctx.bg = "#f4e6e6"; }
+                else {
+                    iv.u_outcome = outcome;
+                    iv.u_feedback_score = score;
+                    var combinedNotes=(iv.getValue('u_feedback_notes') ? iv.getValue('u_feedback_notes')+'\nScorecard: ' : '')+notes;
+                    if(combinedNotes.length&gt;1000){throw new Error('Notes and schedule history exceed the saved field limit. Shorten scorecard notes.');}
+                    iv.u_feedback_notes = combinedNotes;
+                    if (iv.update()) { ctx.msg = "Scorecard saved (" + outcome + ", " + score + "/10). HR will review the decision."; }
+                    else { ctx.msg = "Could not save the scorecard."; ctx.bg = "#f4e6e6"; }
+                }
+            }
+        }
+        if (ctx.isIv) {
+            var q = new GlideRecordSecure("x_1925675_employ_0_interview");
+            q.orderByDesc("sys_created_on");  q.query();
+            var idx = 0;
+            while (q.next() &amp;&amp; idx &lt; 6) {
+                if(RP.getParameterValue("show_fixtures")!="1" &amp;&amp; new ElExperience().fixture("",elIvCandName(q))){continue;}
+                ctx["i"+idx+"id"] = "" + q.sys_id;
+                ctx["i"+idx+"c"] = new ElExperience().clean(elIvCandName(q));
+                ctx["i"+idx+"j"] = new ElExperience().clean(elIvJobTitle(q));
+                // Stored instant shown in UTC with an explicit label (consistent with the HR page, which echoes the UTC input); getDisplayValue would render in each viewer's own timezone and caused a 10:00-vs-02:00 mismatch.
+                ctx["i"+idx+"w"] = "" + q.getValue("u_scheduled_at") + " UTC";
+                ctx["i"+idx+"o"] = "" + q.u_outcome;
+                ctx["i"+idx+"od"] = (""+q.u_outcome)=="cancelled" ? "Cancelled" : "" + q.getDisplayValue("u_outcome");
+                ctx["i"+idx+"s"] = (("" + q.u_outcome) == "pending" || (""+q.u_outcome)=="cancelled") ? "-" : ("" + q.u_feedback_score) + "/10";
+                idx++;
+            }
+            ctx.n = idx;
+        }
+    } catch (eTop) { ctx.err = "" + eTop; }
+    ctx;
+</g:evaluate>
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("interviewer"),footer:u.footer()});</g:evaluate><html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>My interviews</title><g:no_escape>${jvar_ui.css}</g:no_escape></head>
+<body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main>
+<div class="page-heading"><div><p class="eyebrow">Interviewer workspace</p><h1>My interviews</h1><p class="subtitle">Review assigned interviews and record a scorecard. Times are shown in UTC; no email invitations are sent.</p></div></div>
+<j:if test="${jvar_ctx.err != ''}">
+  <p class="notice el-err">Page error: ${jvar_ctx.err}</p>
+</j:if>
+<j:if test="${jvar_ctx.msg != ''}">
+  <j:if test="${jvar_ctx.bg == '#f4e6e6'}"><p class="notice el-err">${jvar_ctx.msg}</p></j:if><j:if test="${jvar_ctx.bg != '#f4e6e6'}"><p class="notice">${jvar_ctx.msg}</p></j:if>
+</j:if>
+<j:if test="${jvar_ctx.isIv}">
+<j:if test="${jvar_ctx.n == 0}"><section class="el-empty"><p class="eyebrow">Interviews</p><h2>No interviews assigned</h2><p>Interviews assigned to you will appear here. You can review candidate details and submit a scorecard after each interview.</p><div class="el-empty-feats"><span>Candidate details</span><span>Structured scorecard</span><span>HR review</span></div><small>Nothing requires your attention right now.</small></section></j:if>
+<j:if test="${jvar_ctx.n > 0}"><table class="el-table">
+<tr><th>Candidate</th><th>Job</th><th>When</th><th>Outcome</th><th>Score</th><th>Scorecard</th></tr>
+<j:if test="${jvar_ctx.i0id != ''}">
+<tr><td>${jvar_ctx.i0c}</td><td>${jvar_ctx.i0j}</td><td>${jvar_ctx.i0w}</td><td><span class="el-badge">${jvar_ctx.i0od}</span></td><td>${jvar_ctx.i0s}</td>
+<td>
+<j:if test="${jvar_ctx.i0o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i0id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+<j:if test="${jvar_ctx.i1id != ''}">
+<tr><td>${jvar_ctx.i1c}</td><td>${jvar_ctx.i1j}</td><td>${jvar_ctx.i1w}</td><td><span class="el-badge">${jvar_ctx.i1od}</span></td><td>${jvar_ctx.i1s}</td>
+<td>
+<j:if test="${jvar_ctx.i1o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i1id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+<j:if test="${jvar_ctx.i2id != ''}">
+<tr><td>${jvar_ctx.i2c}</td><td>${jvar_ctx.i2j}</td><td>${jvar_ctx.i2w}</td><td><span class="el-badge">${jvar_ctx.i2od}</span></td><td>${jvar_ctx.i2s}</td>
+<td>
+<j:if test="${jvar_ctx.i2o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i2id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+<j:if test="${jvar_ctx.i3id != ''}">
+<tr><td>${jvar_ctx.i3c}</td><td>${jvar_ctx.i3j}</td><td>${jvar_ctx.i3w}</td><td><span class="el-badge">${jvar_ctx.i3od}</span></td><td>${jvar_ctx.i3s}</td>
+<td>
+<j:if test="${jvar_ctx.i3o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i3id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+<j:if test="${jvar_ctx.i4id != ''}">
+<tr><td>${jvar_ctx.i4c}</td><td>${jvar_ctx.i4j}</td><td>${jvar_ctx.i4w}</td><td><span class="el-badge">${jvar_ctx.i4od}</span></td><td>${jvar_ctx.i4s}</td>
+<td>
+<j:if test="${jvar_ctx.i4o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i4id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+<j:if test="${jvar_ctx.i5id != ''}">
+<tr><td>${jvar_ctx.i5c}</td><td>${jvar_ctx.i5j}</td><td>${jvar_ctx.i5w}</td><td><span class="el-badge">${jvar_ctx.i5od}</span></td><td>${jvar_ctx.i5s}</td>
+<td>
+<j:if test="${jvar_ctx.i5o == 'pending'}">
+<form method="post" action="x_1925675_employ_0_el_interviewer.do" style="margin:0;">
+  <input type="hidden" name="sysparm_action" value="score"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <input type="hidden" name="interview_id" value="${jvar_ctx.i5id}"/>
+  <div class="form-grid"><label>Outcome <select name="outcome"><option value="pass">Pass</option><option value="fail">Fail</option></select></label><label>Score (1-10) <input type="number" name="score" min="1" max="10" value="7"/></label><label class="full">Notes <input type="text" name="notes" placeholder="Selection or rejection reason"/></label></div>
+  <input type="submit" value="Save scorecard"/>
+</form>
+</j:if>
+</td></tr>
+</j:if>
+</table>
+</j:if>
+</j:if>
+</main><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
+</html>
+</j:jelly>
+]]></html>
+        <name>el_interviewer</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:07:31</sys_created_on>
+        <sys_id>13b03c74475093102c35dbe4116d4357</sys_id>
+        <sys_mod_count>15</sys_mod_count>
+        <sys_name>el_interviewer</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_13b03c74475093102c35dbe4116d4357</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-21 08:06:44</sys_updated_on>
+    </sys_ui_page>
+</record_update>

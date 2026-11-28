@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElTestAdapter</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>ElTestAdapter</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElTestAdapter = Class.create();
+ElTestAdapter.prototype = {
+    // Mock proctored-test adapter (demo-only): simulates the external test product.
+    // No network calls and no real service; the "test" is served by the in-instance
+    // el_test page and the result lands as an x_1925675_employ_0_test_result record.
+    QUESTIONS: [
+        { q: "What is 7 + 5?", a: "12" },
+        { q: "Type the word: apple", a: "apple" },
+        { q: "What is 3 x 9?", a: "27" },
+        { q: "How many days are in a week?", a: "7" },
+        { q: "Type the word: river", a: "river" }
+    ],
+    PASS_MARK: 60,
+    createTest: function(appId) {
+        var token = "" + GlideSecureRandomUtil.getSecureRandomString(32); // cryptographically secure demo token
+        var t = new GlideRecord("x_1925675_employ_0_test_result");
+        t.initialize();
+        t.u_application = appId;
+        t.u_token = token;
+        t.u_link = "x_1925675_employ_0_el_test.do?token=" + token;
+        t.u_status = "sent";
+        t.u_sent_at = new GlideDateTime();
+        t.insert();
+        return token;
+    },
+    scoreAnswers: function(answers) {
+        var correct = 0;
+        for (var i = 0; i < this.QUESTIONS.length; i++) {
+            var want = ("" + this.QUESTIONS[i].a).toLowerCase();
+            var got = ("" + (answers[i] || "")).trim().toLowerCase();
+            if (got == want) { correct++; }
+        }
+        return Math.round(100.0 * correct / this.QUESTIONS.length);
+    },
+    questionCount: function() { return this.QUESTIONS.length; },
+    questionAt: function(i) { return "" + this.QUESTIONS[i].q; },
+    type: "ElTestAdapter"
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:06:05</sys_created_on>
+        <sys_id>5e607c34475093102c35dbe4116d4387</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>ElTestAdapter</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_5e607c34475093102c35dbe4116d4387</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 07:25:04</sys_updated_on>
+    </sys_script_include>
+</record_update>

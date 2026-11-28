@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElOnboardingDemo</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>ElOnboardingDemo</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElOnboardingDemo = Class.create();
+ElOnboardingDemo.prototype = {
+ P:'x_1925675_employ_0_',
+ _role:function(r){return gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.'+r);},
+ _write:function(table,id,values){
+  var r=new GlideRecord(this.P+table);if(id){if(!r.get(id))throw new Error('Record missing');}else r.initialize();
+  var permit={user:''+gs.getUserID(),table:r.getTableName(),id:id||'new',op:id?'update':'insert',values:values};
+  gs.getSession().putClientData('el_p5_write',JSON.stringify(permit));
+  try{for(var k in values)r.setValue(k,values[k]);var saved=id?r.update():r.insert();if(!saved)throw new Error('Demo write rejected');return ''+saved;}
+  finally{gs.getSession().putClientData('el_p5_write','');}
+ },
+ start:function(appId,backfill){
+  if(!this._role('hr'))throw new Error('HR only');
+  var a=new GlideRecord(this.P+'application');if(!a.get(appId)||a.getValue('u_stage')!='joined')throw new Error('Joining required');
+  var items=[['welcome','HR welcome checklist','HR','9605c4b8479853102c35dbe4116d430c'],['account','Mock account and access provisioning','IT','5205c4b8479853102c35dbe4116d431a'],['device','Assign synthetic laptop with serial number','IT','5205c4b8479853102c35dbe4116d431a']];
+  for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'onboarding_task');t.addQuery('u_key',appId+':'+x[0]);t.query();if(!t.hasNext()){
+   try{this._write('onboarding_task','',{u_application:appId,u_key:appId+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:backfill?'Backfilled after Phase5 setup; not original joining-trigger evidence.':''});}
+   catch(e){
+    // A concurrent start may win the unique-key insert. Accept only the exact intended task.
+    var winner=new GlideRecord(this.P+'onboarding_task');winner.addQuery('u_key',appId+':'+x[0]);winner.query();
+    if(!winner.next()||winner.getValue('u_application')!=appId||winner.getValue('u_title')!=x[1]||winner.getValue('u_team')!=x[2]||winner.getValue('u_assigned_to')!=x[3])throw e;
+   }
+  }}
+  return true;
+ },
+ complete:function(taskId,evidence,serial){
+  var t=new GlideRecord(this.P+'onboarding_task');if(!t.get(taskId))throw new Error('Task missing');
+  if(t.getValue('u_team')=='HR'?!this._role('hr'):!this._role('it'))throw new Error('Assigned team only');
+  var a=new GlideRecord(this.P+'application');if(!a.get(t.getValue('u_application'))||a.getValue('u_stage')!='joined')throw new Error('Joined application required');
+  if(t.getValue('u_status')!='pending')throw new Error('Task already completed');
+  evidence=(''+(evidence||'')).trim();if(evidence.length<8||evidence.length>900)throw new Error('Enter 8-900 characters of evidence');
+  var vals={u_status:'complete',u_evidence:evidence,u_completed_at:''+new GlideDateTime()};
+  if(t.getValue('u_key').split(':')[1]=='device'){
+   serial=(''+(serial||'')).trim().toUpperCase();if(!/^DEMO-[A-Z0-9-]{4,60}$/.test(serial))throw new Error('Use a synthetic DEMO- serial');
+   var d=new GlideRecord(this.P+'device');d.addQuery('u_serial_number',serial);d.query();if(d.hasNext())throw new Error('Serial already exists');
+   var existing=new GlideRecord(this.P+'device');existing.addQuery('u_application',a.sys_id);existing.addQuery('u_status','assigned');existing.query();if(existing.hasNext())throw new Error('Application already has assigned device');
+   vals.u_device=this._write('device','',{u_origin_task_key:'task:'+taskId,u_application:''+a.sys_id,u_asset_tag:'EL-'+serial,u_serial_number:serial,u_model:'Demo Laptop (synthetic)',u_status:'assigned',u_assigned_to:''+a.u_candidate.u_user,u_assigned_at:''+new GlideDateTime()});
+  }
+  this._write('onboarding_task',taskId,vals);return true;
+ },
+ type:'ElOnboardingDemo'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:31:01</sys_created_on>
+        <sys_id>4b0de53c471893102c35dbe4116d43a3</sys_id>
+        <sys_mod_count>3</sys_mod_count>
+        <sys_name>ElOnboardingDemo</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_4b0de53c471893102c35dbe4116d43a3</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 12:54:10</sys_updated_on>
+    </sys_script_include>
+</record_update>

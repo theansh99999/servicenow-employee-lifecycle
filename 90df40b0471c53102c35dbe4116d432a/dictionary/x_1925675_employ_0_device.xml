@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="1d9c69f8471893102c35dbe4116d43e6" label="EL Device Ledger (Synthetic)" max_length="40" name="x_1925675_employ_0_device" type="collection">
+        <element label="Assigned at" max_length="40" name="u_assigned_at" type="glide_date_time"/>
+        <element label="Asset tag" max_length="80" name="u_asset_tag" type="string"/>
+        <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
+        <element label="Status" max_length="40" name="u_status" type="string"/>
+        <element label="Origin task idempotency key" max_length="80" name="u_origin_task_key" type="string" unique="true"/>
+        <element label="Returned at" max_length="40" name="u_returned_at" type="glide_date_time"/>
+        <element label="Onboarding assignment key" max_length="80" name="u_assignment_key" type="string" unique="true"/>
+        <element label="Model" max_length="100" name="u_model" type="string"/>
+        <element label="Serial number" max_length="100" name="u_serial_number" type="string" unique="true"/>
+        <element label="Assigned to" max_length="32" name="u_assigned_to" reference="sys_user" type="reference"/>
+        <index name="index">
+            <element name="u_application"/>
+        </index>
+        <index name="index2">
+            <element name="u_assigned_to"/>
+        </index>
+        <index name="index3" unique="true">
+            <element name="u_origin_task_key"/>
+        </index>
+        <index name="index4" unique="true">
+            <element name="u_serial_number"/>
+        </index>
+    </element>
+</database>

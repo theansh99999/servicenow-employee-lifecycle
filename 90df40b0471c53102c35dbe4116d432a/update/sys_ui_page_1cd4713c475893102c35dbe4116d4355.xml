@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>true</direct>
+        <endpoint>x_1925675_employ_0_el_dashboard.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8"?><j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide"><g:evaluate var="jvar_c" object="true">
+var c={allowed:false,body:"",message:""};
+try{
+var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr'),it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');c.allowed=hr||it;c.isHr=hr;
+if(!c.allowed)throw new Error('HR or IT dashboard access required');
+var ux=new ElExperience(),P='x_1925675_employ_0_',show=RP.getParameterValue('show_fixtures')=='1',now=''+new GlideDateTime(),local=new GlideDateTime();local.addSeconds(19800);var today=''+local.getDate();
+function esc(v){return ux.esc(v);}function card(t,b){return '&lt;section class="card"&gt;&lt;h2&gt;'+esc(t)+'&lt;/h2&gt;'+b+'&lt;/section&gt;';}
+function appInfo(id){var a=new GlideRecordSecure(P+'application');if(!a.get(id))return null;var cc=new GlideRecordSecure(P+'candidate'),j=new GlideRecordSecure(P+'job');var name=cc.get(a.getValue('u_candidate'))?cc.getValue('u_name'):'Candidate';if(!show &amp;&amp; ux.fixture(a.getValue('u_status_detail'),name))return null;return {id:id,name:name,role:j.get(a.getValue('u_job'))?j.getValue('u_title'):'Role',stage:a.getValue('u_stage')};}
+function link(info){return '&lt;a href="x_1925675_employ_0_el_hr.do?application='+info.id+'"&gt;'+esc(info.name)+'&lt;/a&gt;&lt;br/&gt;&lt;span class="muted"&gt;'+esc(info.role)+'&lt;/span&gt;';}
+function metric(label,value,caption,url){return '&lt;a class="metric" href="'+url+'"&gt;&lt;span&gt;'+esc(label)+'&lt;/span&gt;&lt;strong&gt;'+value+'&lt;/strong&gt;&lt;span&gt;'+esc(caption)+'&lt;/span&gt;&lt;/a&gt;';}
+if(hr){
+var a=new GlideRecordSecure(P+'application');a.query();var stages={},total=0,active=0,queue='',qn=0;
+while(a.next()){var info=appInfo(a.getUniqueValue());if(!info)continue;total++;var st=info.stage;stages[st]=(stages[st]||0)+1;if(st!='rejected' &amp;&amp; st!='offboarded')active++;
+var detail=a.getValue('u_status_detail')||'';if(st=='test'){var tr=new GlideRecordSecure(P+'test_result');tr.addQuery('u_application',a.getUniqueValue());tr.orderByDesc('sys_created_on');tr.setLimit(1);tr.query();if(tr.next())detail=tr.getValue('u_status');}var next=st=='applied'?'Review resume and send assessment':st=='test' &amp;&amp; /passed/i.test(detail)?'Schedule an interview':st=='interview'?'Review interview or await scorecard':st=='offer'?'Review offer or planned start':'';
+if(next &amp;&amp; qn&lt;6){queue+='&lt;li&gt;'+link(info)+'&lt;p&gt;'+esc(next)+'&lt;/p&gt;&lt;/li&gt;';qn++;}}
+var joiners='',joinCount=0,o=new GlideRecordSecure(P+'offer');o.addQuery('u_status','accepted');o.orderBy('u_joining_date');o.query();while(o.next()){var oi=appInfo(o.getValue('u_application'));if(!oi || oi.stage!='offer')continue;joinCount++;if(joinCount&lt;=6)joiners+='&lt;li&gt;'+link(oi)+'&lt;p&gt;Planned start: '+esc(o.getValue('u_joining_date')||'Not scheduled')+'&lt;/p&gt;&lt;/li&gt;';}
+var interviews='',ic=0,iv=new GlideRecordSecure(P+'interview');iv.addQuery('u_outcome','pending');iv.addQuery('u_scheduled_at','&gt;=',now);iv.orderBy('u_scheduled_at');iv.query();while(iv.next()){var ii=appInfo(iv.getValue('u_application'));if(!ii)continue;ic++;if(ic&lt;=6)interviews+='&lt;li&gt;'+link(ii)+'&lt;p&gt;'+esc(iv.getValue('u_scheduled_at'))+' UTC&lt;/p&gt;&lt;/li&gt;';}
+c.body+='&lt;div class="metric-grid"&gt;'+metric('Active pipeline',active,'Applications in progress','x_1925675_employ_0_el_hr.do')+metric('Interviews ahead',ic,'Pending scorecards · future dates','x_1925675_employ_0_el_interviewer.do')+metric('Starts to confirm',joinCount,'Accepted offers, not yet joined','x_1925675_employ_0_el_hr.do?stage=offer')+metric('Joined',stages.joined||0,'Actual starts confirmed','x_1925675_employ_0_el_hr.do?stage=joined')+'&lt;/div&gt;';
+var funnel='',order=['applied','test','interview','offer','joined'];for(var z=0;z&lt;order.length;z++){var sk=order[z],v=stages[sk]||0;funnel+='&lt;div class="funnel-row"&gt;&lt;span&gt;'+esc(sk=='test'?'Assessment':sk.charAt(0).toUpperCase()+sk.substring(1))+'&lt;/span&gt;&lt;div class="funnel-bar"&gt;&lt;div class="funnel-fill" style="width:'+Math.round(100*v/Math.max(1,total))+'%"&gt;&lt;/div&gt;&lt;/div&gt;&lt;strong&gt;'+v+'&lt;/strong&gt;&lt;/div&gt;';}
+c.body+='&lt;div class="two-columns"&gt;'+card('Next actions',queue?'&lt;ul class="history"&gt;'+queue+'&lt;/ul&gt;&lt;a href="x_1925675_employ_0_el_hr.do"&gt;View complete pipeline&lt;/a&gt;':'&lt;div class="empty"&gt;Nothing needs a hiring action right now.&lt;/div&gt;')+card('Pipeline snapshot',funnel+'&lt;p class="muted"&gt;Current stage counts, not conversion rates.&lt;/p&gt;')+'&lt;/div&gt;&lt;div class="two-columns"&gt;'+card('Upcoming interviews',interviews?'&lt;ul class="history"&gt;'+interviews+'&lt;/ul&gt;':'&lt;div class="empty"&gt;No upcoming interviews.&lt;/div&gt;')+card('Planned starts',joiners?'&lt;ul class="history"&gt;'+joiners+'&lt;/ul&gt;':'&lt;div class="empty"&gt;No accepted offers waiting for a start.&lt;/div&gt;')+'&lt;/div&gt;';
+}
+function tasks(table,title,page){var t=new GlideRecordSecure(P+table);t.addQuery('u_status','pending');if(!hr)t.addQuery('u_team','IT');if(!show)ux.hideFixtures(t,'u_application');if(table=='exit_task')t.orderBy('u_due_at');else t.orderBy('sys_created_on');t.query();var count=0,rows='';while(t.next()){var ai=hr?appInfo(t.getValue('u_application')):null;if(hr &amp;&amp; !ai)continue;if(!show &amp;&amp; ux.fixture(t.getValue('u_title'),''))continue;count++;if(count&gt;5)continue;var due=t.isValidField('u_due_at')?t.getValue('u_due_at'):'';rows+='&lt;li&gt;&lt;strong&gt;'+esc(t.getValue('u_title'))+'&lt;/strong&gt;&lt;br/&gt;'+(ai?esc(ai.name)+' · ':'')+esc(t.getValue('u_team'))+' team'+(due?'&lt;br/&gt;Due '+esc(due)+' UTC'+(due&lt;now?' &lt;span class="badge el-bad"&gt;Overdue&lt;/span&gt;':''):'')+'&lt;/li&gt;';}
+return card(title,'&lt;p class="muted"&gt;'+count+' pending tasks&lt;/p&gt;'+(rows?'&lt;ul class="history"&gt;'+rows+'&lt;/ul&gt;':'&lt;div class="empty"&gt;All clear. No pending tasks.&lt;/div&gt;')+'&lt;a class="button secondary" href="x_1925675_employ_0_el_'+page+'.do"&gt;Open '+title.toLowerCase()+'&lt;/a&gt;');}
+c.body+='&lt;div class="two-columns"&gt;'+tasks('onboarding_task','Onboarding checklist','onboarding')+tasks('exit_task','Offboarding checklist','exit')+'&lt;/div&gt;';
+}catch(e){c.message=e.message||(''+e);c.body='';}c;
+</g:evaluate><g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("dashboard"),footer:u.footer()});</g:evaluate><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Employee Lifecycle overview</title><g:no_escape>${jvar_ui.css}</g:no_escape></head><body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main><div class="page-heading"><div><p class="eyebrow">People operations</p><h1>Lifecycle overview</h1><p class="subtitle">The pipeline, the people, and what needs your attention.</p></div><j:if test="${jvar_c.isHr}"><a class="button" href="x_1925675_employ_0_el_hr.do">Open recruitment</a></j:if></div><p class="notice">Updates are recorded here, not emailed. Account and access steps are checklists only. Diagnostic history is hidden, never deleted.</p><p>${jvar_c.message}</p><j:if test="${jvar_c.allowed}"><g:no_escape>${jvar_c.body}</g:no_escape></j:if><a href="x_1925675_employ_0_el_dashboard.do?show_fixtures=1">Include diagnostic history</a></main><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body></html></j:jelly>]]></html>
+        <name>el_dashboard</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 12:04:58</sys_created_on>
+        <sys_id>1cd4713c475893102c35dbe4116d4355</sys_id>
+        <sys_mod_count>7</sys_mod_count>
+        <sys_name>el_dashboard</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_1cd4713c475893102c35dbe4116d4355</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 17:37:34</sys_updated_on>
+    </sys_ui_page>
+</record_update>

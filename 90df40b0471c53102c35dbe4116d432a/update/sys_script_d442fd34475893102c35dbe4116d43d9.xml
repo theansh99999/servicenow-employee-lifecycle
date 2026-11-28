@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sys_script">
+    <sys_script action="INSERT_OR_UPDATE">
+        <abort_action>false</abort_action>
+        <access>package_private</access>
+        <action_delete>true</action_delete>
+        <action_insert>true</action_insert>
+        <action_query>false</action_query>
+        <action_update>true</action_update>
+        <active>true</active>
+        <add_message>false</add_message>
+        <advanced>true</advanced>
+        <change_fields>false</change_fields>
+        <client_callable>false</client_callable>
+        <collection>x_1925675_employ_0_exit_task</collection>
+        <condition/>
+        <description/>
+        <execute_function>false</execute_function>
+        <filter_condition/>
+        <is_rest>false</is_rest>
+        <message/>
+        <name>EL Exit Task Guard</name>
+        <order>40</order>
+        <priority>100</priority>
+        <rest_method/>
+        <rest_method_text/>
+        <rest_service/>
+        <rest_service_text/>
+        <rest_variables/>
+        <role_conditions/>
+        <script><![CDATA[(function executeRule(current,previous){
+ var raw=''+gs.getSession().getClientData('el_p6_write');gs.getSession().putClientData('el_p6_write','');var p;try{p=JSON.parse(raw);}catch(e){}
+ function deny(){gs.addErrorMessage('EL demo: use the authorized exit action.');current.setAbortAction(true);}
+ var op=current.operation(),id=op=='insert'?'new':current.getUniqueValue();
+ if(!p||p.user!=''+gs.getUserID()||p.table!=current.getTableName()||p.id!=id||p.op!=op||op=='delete'){deny();return;}
+ var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr'),it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
+ var a=new GlideRecord('x_1925675_employ_0_application');if(!a.get(current.getValue('u_application'))||a.getValue('u_stage')!='offboarding'||a.getValue('u_offboard_confirmed')!='1'){deny();return;}
+ for(var k in p.values)if((''+current.getValue(k))!=(''+p.values[k])){deny();return;}
+ var fs=current.getElements();for(var i=0;i<fs.length;i++){var f=fs[i].getName();if(f.indexOf('u_')==0&&((op=='insert'&&current.getValue(f)!=null&&current.getValue(f)!='')||(op=='update'&&(''+current.getValue(f))!=(''+previous.getValue(f))))&&!(f in p.values)){deny();return;}}
+ if(current.getTableName()=='x_1925675_employ_0_device'){
+  if(!it||op!='update'||previous.getValue('u_status')!='assigned'||current.getValue('u_status')!='returned'||!current.getValue('u_returned_at')){deny();return;}
+  var allowed={u_status:true,u_returned_at:true};for(var dk in p.values)if(!allowed[dk]){deny();return;}
+  var link=new GlideRecord('x_1925675_employ_0_exit_task');link.addQuery('u_application',a.getUniqueValue());link.addQuery('u_device',current.getUniqueValue());link.addQuery('u_status','pending');link.query();if(!link.hasNext()){deny();return;}
+ }else{
+  if(op=='insert'){if(!hr||current.getValue('u_status')!='pending'||current.getValue('u_key').indexOf(a.getUniqueValue()+':')!=0){deny();return;}}
+  else if((previous.getValue('u_team')=='HR'?!hr:!it)||previous.getValue('u_status')!='pending'||current.getValue('u_status')!='complete'){deny();return;}
+ }
+})(current,previous);
+]]></script>
+        <sys_class_name>sys_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:53:46</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_domain_path>/</sys_domain_path>
+        <sys_id>d442fd34475893102c35dbe4116d43d9</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>EL Exit Task Guard</sys_name>
+        <sys_overrides/>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_d442fd34475893102c35dbe4116d43d9</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:53:46</sys_updated_on>
+        <template/>
+        <when>before</when>
+    </sys_script>
+    <sys_translated_text action="delete_multiple" query="documentkey=d442fd34475893102c35dbe4116d43d9"/>
+</record_update>

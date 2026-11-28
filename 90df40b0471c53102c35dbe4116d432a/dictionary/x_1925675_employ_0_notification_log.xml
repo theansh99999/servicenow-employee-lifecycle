@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="74d01034471c53102c35dbe4116d43c7" label="EL Notification Log (Simulated)" max_length="40" name="x_1925675_employ_0_notification_log" type="collection">
+        <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
+        <element label="Recipient (demo)" max_length="200" name="u_recipient" type="string"/>
+        <element label="Task event idempotency key" max_length="80" name="u_task_event_key" type="string" unique="true"/>
+        <element label="Body" max_length="4000" name="u_body" type="string"/>
+        <element label="Subject" max_length="500" name="u_subject" type="string"/>
+        <element label="Type" max_length="40" name="u_type" type="string"/>
+        <index name="index">
+            <element name="u_application"/>
+        </index>
+        <index name="index2" unique="true">
+            <element name="u_task_event_key"/>
+        </index>
+    </element>
+</database>

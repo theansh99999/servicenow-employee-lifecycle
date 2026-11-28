@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sn_hr_le_activity_set">
+    <sn_hr_le_activity_set action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <activity_set_dependencies/>
+        <audience/>
+        <combination_type>and</combination_type>
+        <condition/>
+        <condition_table/>
+        <date_offset_quantity>0</date_offset_quantity>
+        <date_offset_type/>
+        <date_offset_units/>
+        <description/>
+        <display_order>200</display_order>
+        <display_title>Activity Set 2</display_title>
+        <display_to_opened_for>true</display_to_opened_for>
+        <display_to_subject_person>true</display_to_subject_person>
+        <evaluation_interval>1970-01-01 04:00:00</evaluation_interval>
+        <ignore_empty_date>true</ignore_empty_date>
+        <le_type display_value="EL Demo Onboarding">c659e574471893102c35dbe4116d439d</le_type>
+        <sys_class_name>sn_hr_le_activity_set</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:15:24</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_id>52792d74471893102c35dbe4116d43de</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Activity Set 2</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sn_hr_le_activity_set_52792d74471893102c35dbe4116d43de</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:15:24</sys_updated_on>
+        <title>Activity Set 2</title>
+        <trigger_field/>
+        <trigger_script/>
+        <trigger_table/>
+        <trigger_type>immediate</trigger_type>
+    </sn_hr_le_activity_set>
+</record_update>

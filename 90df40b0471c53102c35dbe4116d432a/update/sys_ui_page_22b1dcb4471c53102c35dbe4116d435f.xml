@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_status.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:g2="null" xmlns:g3="null">
+<g:evaluate var="jvar_ctx" object="true">
+    // EL demo candidate status page (Phase 4): own applications plus own offers with accept/decline.
+    // Demo-only: synthetic data; notifications are simulated log records, nothing is emailed.
+    var ctx = { msg: "", err: "", bg: "#e6f4e6", isHr: false, ctoken: "", rows: "", count: 0, orows: "", ocount: 0 };
+    try {
+        var guestView = gs.getUserName() == "guest";
+        var guestId = "" + gs.getSession().getClientData("el_guest_candidate");
+        // Public careers applicants retain session ownership even while signed in.
+        var sessionCandidate = new GlideRecord("x_1925675_employ_0_candidate");
+        var sessionOwned = /^[a-f0-9]{32}$/.test(guestId) &amp;&amp; sessionCandidate.get(guestId) &amp;&amp; !sessionCandidate.getValue("u_user");
+        guestView = guestView || sessionOwned;
+        ctx.isHr = !guestView &amp;&amp; (gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin"));
+        // Fixed demo recipient for offer responses: cross-scope fencing (NPE) blocks sys_user reads from this scope.
+        var EL_HR_EMAIL = "el.hr@example.invalid";
+        var action = "" + (RP.getParameterValue("sysparm_action") || "");
+        if (action == "") { var nt = GlideSecureRandomUtil.getSecureRandomString(32); gs.getSession().putClientData("el_status_token", nt); ctx.ctoken = nt; }
+        else { ctx.ctoken = "" + gs.getSession().getClientData("el_status_token"); }
+        function elLatestOffer(appId) {
+            var o = new GlideRecord("x_1925675_employ_0_offer");
+            o.addQuery("u_application", appId);
+            o.orderByDesc("sys_created_on");
+            o.setLimit(1);
+            o.query();
+            return o.next() ? o : null;
+        }
+        function elOwnApp(appId) {
+            // Ownership check: application -> candidate -> current user.
+            var a = new GlideRecord("x_1925675_employ_0_application");
+            if (!a.get(appId)) { return null; }
+            var c = new GlideRecord("x_1925675_employ_0_candidate");
+            if (!c.get("" + a.u_candidate)) { return null; }
+            if (guestView) {
+                if (!/^[a-f0-9]{32}$/.test(guestId) || ("" + c.sys_id) != guestId || c.getValue("u_user")) { return null; }
+            } else if (("" + c.u_user) != ("" + gs.getUserID())) { return null; }
+            return a;
+        }
+        // UPDATE offer {u_status, u_response_note} - candidate accept/decline of their own SENT offer.
+        // Call-site preconditions: ownership via application -> candidate -> user; status == sent (replay blocked); note length-capped.
+        function authzOfferResponse(off) {
+            var F = ["u_status", "u_response_note"];
+            for (var i = 0; i &lt; F.length; i++) {
+                var el = off.getElement(F[i]);
+                if (el) { if (!el.canWrite()) { return false; } }
+                else if (!off.isValidField(F[i])) { return false; }
+            }
+            return true;
+        }
+        function elNotify(appId, type, recip, subj, body) {
+            // Simulated notification record. SMTP stays OFF; nothing is emailed.
+            var n = new GlideRecord("x_1925675_employ_0_notification_log");
+            n.initialize();
+            n.u_application = appId;
+            n.u_type = type;
+            n.u_recipient = recip;
+            n.u_subject = subj;
+            n.u_body = body + " (Simulated demo notification - not sent.)";
+            // Bounded notification authority (demo; no email, simulated log only):
+            // - Exact table: x_1925675_employ_0_notification_log. Nothing else is written.
+            // - type is a fixed literal per call site; body from fixed templates; recipient is the fixed demo HR address.
+            // - ownership + status preconditions run in the calling operation BEFORE this function.
+            // - canCreate() returns false on this table in page context even though insert() succeeds
+            //   (probe 2026-10-30), so the insert is attempted and the persisted row is re-read to confirm.
+            var nid = n.insert();
+            var okN = false;
+            if (nid) { var chk = new GlideRecord("x_1925675_employ_0_notification_log"); okN = chk.get(nid); }
+            if (!okN) { ctx.msg += " [notification log insert failed for " + type + "]"; ctx.bg = "#f4e6e6"; }
+        }
+        function elJobTitle(appGr) {
+            var j = new GlideRecord("x_1925675_employ_0_job");
+            return j.get(appGr.getValue("u_job")) ? ("" + j.getDisplayValue("u_title")) : "(job)";
+        }
+        if (action != "" &amp;&amp; (ctx.ctoken.length != 32 || ("" + RP.getParameterValue("el_token")) != ctx.ctoken)) {
+            ctx.msg = "Session check failed. Reload the page and try again."; ctx.bg = "#f4e6e6";
+        } else if ((action == "accept_offer" || action == "decline_offer")) {
+            var aId = "" + RP.getParameterValue("app_id");
+            var note = ("" + RP.getParameterValue("note")).substring(0, 200);
+            var app = elOwnApp(aId);
+            var off = app ? elLatestOffer(aId) : null;
+            if (!app || !off) { ctx.msg = "Offer not found."; ctx.bg = "#f4e6e6"; }
+            else if (("" + RP.getParameterValue("confirmed")) != "yes") { ctx.msg = "Confirm your accept or decline choice before submitting."; ctx.bg = "#f4e6e6"; }
+            else if (("" + off.u_status) != "sent") { ctx.msg = "This offer is not waiting for your response."; ctx.bg = "#f4e6e6"; }
+            else {
+                if (!guestView &amp;&amp; (!off.canWrite() || !authzOfferResponse(off))) { ctx.msg = "Not permitted to respond to this offer."; ctx.bg = "#f4e6e6"; }
+                else {
+                    off.u_status = (action == "accept_offer") ? "accepted" : "declined";
+                    off.u_response_note = note;
+                    gs.getSession().putClientData("el_offer_confirmed", (""+off.sys_id)+":"+(""+off.u_status));
+                    if (!off.update()) { gs.getSession().putClientData("el_offer_confirmed", ""); ctx.msg = "Could not record your response."; ctx.bg = "#f4e6e6"; }
+                    else {
+                        gs.getSession().putClientData("el_offer_confirmed", "");
+                        // Persisted re-read: confirm the stored row matches the intended response.
+                        var chk = new GlideRecord("x_1925675_employ_0_offer");
+                        if (chk.get("" + off.sys_id) &amp;&amp; ("" + chk.u_status) == ("" + off.u_status)) {
+                            var job = elJobTitle(app);
+                            if (action == "accept_offer") {
+                                elNotify(aId, "offer_accepted", EL_HR_EMAIL, "Offer accepted - " + job,
+                                    "Candidate accepted the offer for " + job + (note != "" ? ". Candidate note: " + note : "."));
+                                ctx.msg = "You accepted the offer. HR will confirm your joining date next.";
+                            } else {
+                                elNotify(aId, "offer_declined", EL_HR_EMAIL, "Offer declined - " + job,
+                                    "Candidate declined the offer for " + job + (note != "" ? ". Candidate note: " + note : "."));
+                                ctx.msg = "You declined the offer.";
+                            }
+                        } else { ctx.msg = "Response could not be verified after saving."; ctx.bg = "#f4e6e6"; }
+                    }
+                }
+            }
+        }
+        // Read model (ACL-secure): own applications, then one offer card per application with an offer.
+        var ux=new ElExperience();var esc=function(v){return ux.esc(v);};
+        // Guest status is limited to the candidate stored in this server session.
+        // No candidate identifier from a URL or submitted form can widen this query.
+        var ga = guestView ? new GlideRecord("x_1925675_employ_0_application") : new GlideRecordSecure("x_1925675_employ_0_application");
+        if (guestView) { ga.addQuery("u_candidate", /^[a-f0-9]{32}$/.test(guestId) ? guestId : "00000000000000000000000000000000"); }
+        ga.orderBy("sys_created_on");
+        ga.query();
+        var guestAppIds = [];
+        var rows = "";
+        var n = 0;
+        var showFix = (RP.getParameterValue("show_fixtures") == "1");
+        var hidFix = 0;
+        var isFixRow = function(sd2) {
+            sd2 = ("" + sd2).toLowerCase();
+            return sd2.indexOf("probe") >= 0 || sd2.indexOf("fixture") >= 0 || sd2.indexOf("diagnostic") >= 0;
+        };
+        while (ga.next()) {
+
+
+            if (guestView) { guestAppIds.push("" + ga.sys_id); }
+            var assessmentLink = "";
+            if (guestView) {
+                var gt = new GlideRecord("x_1925675_employ_0_test_result");
+                gt.addQuery("u_application", "" + ga.sys_id); gt.orderByDesc("sys_created_on"); gt.setLimit(1); gt.query();
+                if (gt.next() &amp;&amp; ("" + gt.u_status) == "sent" &amp;&amp; /^[A-Za-z0-9]{32}$/.test("" + gt.u_token)) {
+                    assessmentLink = ' &lt;a href="x_1925675_employ_0_el_test.do?sysparm_token=' + ("" + gt.u_token) + '"&gt;Take assessment&lt;/a&gt;';
+                }
+            }
+            var cname = "(restricted)";
+            var c = new GlideRecordSecure("x_1925675_employ_0_candidate");
+            if (c.get("" + ga.u_candidate)) { cname = "" + c.getDisplayValue("u_name"); }
+            if(!showFix &amp;&amp; ux.fixture(ga.getValue("u_status_detail"),cname)){hidFix++;continue;}n++;
+            var jtitle = "(restricted)";
+            var j = guestView ? new GlideRecord("x_1925675_employ_0_job") : new GlideRecordSecure("x_1925675_employ_0_job");
+            if (j.get("" + ga.u_job)) { jtitle = "" + j.getDisplayValue("u_title"); }
+            var liveDetail = "" + ga.getDisplayValue("u_status_detail");
+            var latestAssessment=guestView?new GlideRecord("x_1925675_employ_0_test_result"):new GlideRecordSecure("x_1925675_employ_0_test_result");latestAssessment.addQuery("u_application",ga.getUniqueValue());latestAssessment.orderByDesc("sys_created_on");latestAssessment.setLimit(1);latestAssessment.query();var assessmentState=latestAssessment.next()?latestAssessment.getValue("u_status"):"";
+            if((""+ga.u_stage)=="test" &amp;&amp; (assessmentState=="passed" || assessmentState=="failed")){liveDetail="Assessment "+assessmentState+" ("+latestAssessment.getValue("u_score")+"%).";}
+            if((""+ga.u_stage)=="offboarding"){liveDetail="Offboarding in progress.";}
+            if((""+ga.u_stage)=="offboarded"){liveDetail="Offboarding complete. All returns recorded.";}
+            var stageOffer = elLatestOffer(""+ga.sys_id);
+            if (stageOffer &amp;&amp; (""+ga.u_stage)=="offer") { liveDetail = "Offer " + (""+stageOffer.u_status) + "."; }
+            var nextAction={applied:"Your application is in review. No action needed.",test:"Complete your assessment when a link is available.",interview:"Your interview is being coordinated. Review its status below.",offer:"Review your offer below and respond when ready.",joined:"Your start is confirmed. Welcome aboard.",rejected:"This application is closed. You can explore other open roles.",offboarding:"Offboarding is in progress.",offboarded:"Your offboarding is complete."}[""+ga.u_stage] || "We will update this page as your application progresses.";
+            if((""+ga.u_stage)=="test" &amp;&amp; (assessmentState=="passed" || assessmentState=="failed")){nextAction="Your assessment is complete. HR will review the next step.";}
+            if(stageOffer &amp;&amp; (""+stageOffer.u_status)=="accepted") {nextAction="Offer accepted. Wait for HR to confirm your planned start.";if(stageOffer.getValue("u_joining_date")){nextAction="Planned start: "+stageOffer.getValue("u_joining_date")+". Actual joining is not confirmed yet.";liveDetail="Joining scheduled";}}
+            var stageKey=""+ga.u_stage;
+            var stageCls={applied:'el-st-applied',test:'el-st-test',interview:'el-st-interview',offer:'el-st-offer',joined:'el-st-joined',rejected:'el-bad',offboarding:'el-wait',offboarded:'el-ok'}[stageKey]||'';
+            // Keep badge wording aligned with the tracker labels (Test -> Assessment)
+            var stageLbl={test:'Assessment',offboarding:'Offboarding',offboarded:'Offboarded'}[stageKey]||ga.getDisplayValue("u_stage");
+            ctx.cards=(ctx.cards || "")+'&lt;article class="card"&gt;&lt;p class="eyebrow"&gt;Application '+(""+ga.sys_id).substring(0,8)+'&lt;/p&gt;&lt;h2&gt;'+esc(jtitle)+'&lt;/h2&gt;&lt;p&gt;&lt;span class="el-badge '+stageCls+'"&gt;'+esc(stageLbl)+'&lt;/span&gt;&lt;/p&gt;'+(ctx.isHr?'&lt;p class="muted"&gt;'+esc(cname)+'&lt;/p&gt;':'')+ux.timeline(""+ga.u_stage)+'&lt;p&gt;'+esc(liveDetail)+'&lt;/p&gt;&lt;div class="notice"&gt;&lt;strong&gt;Next step&lt;/strong&gt;&lt;br/&gt;'+esc(nextAction)+assessmentLink+'&lt;/div&gt;&lt;dl class="detail-grid"&gt;&lt;dt class="muted"&gt;Applied&lt;/dt&gt;&lt;dd&gt;'+esc(ga.getValue("sys_created_on"))+' UTC&lt;/dd&gt;&lt;dt class="muted"&gt;Last updated&lt;/dt&gt;&lt;dd&gt;'+esc(ga.getValue("sys_updated_on"))+' UTC&lt;/dd&gt;&lt;/dl&gt;&lt;/article&gt;';
+            rows += "&lt;tr&gt;"
+                + (ctx.isHr ? "&lt;td&gt;" + esc(cname) + "&lt;/td&gt;" : "")
+                + "&lt;td&gt;" + esc(jtitle) + "&lt;/td&gt;"
+                + "&lt;td&gt;&lt;strong&gt;" + esc("" + ga.getDisplayValue("u_stage")) + "&lt;/strong&gt;&lt;/td&gt;"
+                + "&lt;td&gt;" + esc(liveDetail) + assessmentLink + "&lt;/td&gt;"
+                + "&lt;td&gt;" + esc("" + ga.getDisplayValue("u_joining_date")) + "&lt;/td&gt;"
+                + "&lt;/tr&gt;";
+        }
+        ctx.rows = rows;
+        ctx.count = n;
+        ctx.fixnote = showFix
+            ? 'Diagnostic fixture rows are included. &lt;a href="x_1925675_employ_0_el_status.do"&gt;Hide diagnostic rows&lt;/a&gt;'
+            : (hidFix &gt; 0 ? hidFix + ' diagnostic fixture row(s) hidden (data untouched).&amp;#160;&lt;a href="x_1925675_employ_0_el_status.do?show_fixtures=1"&gt;Show all ' + (n + hidFix) + '&lt;/a&gt;' : '');
+        // Offers visible to this user via ACLs (candidate: own rows incl. own amount; HR: all).
+        var go = guestView ? new GlideRecord("x_1925675_employ_0_offer") : new GlideRecordSecure("x_1925675_employ_0_offer");
+        if (guestView) { go.addQuery("u_application", "IN", guestAppIds.length ? guestAppIds.join(",") : "00000000000000000000000000000000"); }
+        go.orderBy("sys_created_on");
+        go.query();
+        var orows = "";
+        var oc = 0;
+        while (go.next()) {
+            if (!ctx.isHr &amp;&amp; ["sent","accepted","declined","joined"].indexOf(""+go.u_status) &lt; 0) { continue; }
+
+            var oa = guestView ? new GlideRecord("x_1925675_employ_0_application") : new GlideRecordSecure("x_1925675_employ_0_application");
+            var ojtitle = "(restricted)";
+            var oaid = "" + go.u_application;
+            if (oa.get(oaid)) {
+                var oj = guestView ? new GlideRecord("x_1925675_employ_0_job") : new GlideRecordSecure("x_1925675_employ_0_job");
+                if (oj.get("" + oa.u_job)) { ojtitle = "" + oj.getDisplayValue("u_title"); }
+            }
+            var ofc=new GlideRecordSecure("x_1925675_employ_0_candidate");var ofn=ofc.get(oa.getValue("u_candidate"))?ofc.getValue("u_name"):"";
+            if(!showFix &amp;&amp; ux.fixture(oa.getValue("u_status_detail"),ofn)){continue;}oc++;
+            var os = "" + go.u_status;
+            var odisp = esc(os) + " | INR per year: " + esc("" + go.getDisplayValue("u_amount"));
+            if (os == "joined") { odisp += " | joining " + esc("" + go.getDisplayValue("u_joining_date")); }
+            var oacts = "";
+            if (os == "sent" &amp;&amp; !ctx.isHr) {
+                oacts += '&lt;form method="post" action="x_1925675_employ_0_el_status.do" style="margin:0 0 4px 0;"&gt;'
+                    + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/&gt;'
+                    + '&lt;input type="hidden" name="sysparm_action" value="accept_offer"/&gt;'
+                    + '&lt;input type="hidden" name="app_id" value="' + esc(oaid) + '"/&gt;'
+                    + 'Note (optional): &lt;input type="text" name="note" size="14" value=""/&gt;'
+                    + '&lt;label&gt;&lt;input type="checkbox" name="confirmed" value="yes"/&gt; I confirm acceptance.&lt;/label&gt;'
+                    + '&lt;input type="submit" value="Accept offer"/&gt;&lt;/form&gt;'
+                    + '&lt;form method="post" action="x_1925675_employ_0_el_status.do" style="margin:0 0 4px 0;"&gt;'
+                    + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/&gt;'
+                    + '&lt;input type="hidden" name="sysparm_action" value="decline_offer"/&gt;'
+                    + '&lt;input type="hidden" name="app_id" value="' + esc(oaid) + '"/&gt;'
+                    + 'Note (optional): &lt;input type="text" name="note" size="14" value=""/&gt;'
+                    + '&lt;label&gt;&lt;input type="checkbox" name="confirmed" value="yes"/&gt; I confirm decline.&lt;/label&gt;'
+                    + '&lt;input type="submit" value="Decline offer"/&gt;&lt;/form&gt;';
+            }
+            orows += "&lt;tr&gt;&lt;td&gt;" + esc(ojtitle) + "&lt;/td&gt;&lt;td&gt;" + odisp + "&lt;/td&gt;&lt;td&gt;" + oacts + "&lt;/td&gt;&lt;/tr&gt;";
+        }
+        ctx.orows = orows;
+        ctx.ocount = oc;
+    } catch (eTop) { ctx.err = "" + eTop; }
+    ctx;
+</g:evaluate>
+
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("status"),footer:u.footer()});</g:evaluate><html>
+<head>
+<title>My applications</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+<g:no_escape>${jvar_ui.css}</g:no_escape></head>
+<body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape>
+
+<div class="el-wrap"><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Your application journey</h1><p class="subtitle">Every step, in one place. Return here for status updates and next actions.</p></div></div>
+<p class="el-banner el-note">Your application updates stay on this page. No email notifications are sent.</p>
+<j:if test="${jvar_ctx.err != ''}">
+  <p class="el-banner el-err">Page error: ${jvar_ctx.err}</p>
+</j:if>
+<j:if test="${jvar_ctx.msg != ''}">
+  <j:if test="${jvar_ctx.bg == '#f4e6e6'}"><p class="el-banner el-err">${jvar_ctx.msg}</p></j:if><j:if test="${jvar_ctx.bg != '#f4e6e6'}"><p class="el-banner el-note">${jvar_ctx.msg}</p></j:if>
+</j:if>
+<div class="el-panel">
+<h2>My applications</h2>
+<j:if test="${!jvar_ctx.isHr}"><p class="el-hint">Guest submissions are tracked in the same browser session. Existing candidate accounts can still sign in. No real emails are sent.</p></j:if>
+<p class="el-count">Showing ${jvar_ctx.count} application(s).</p><j:if test="${jvar_ctx.isHr}"><p class="el-count"><g:no_escape>${jvar_ctx.fixnote}</g:no_escape></p></j:if>
+<g:no_escape>${jvar_ctx.cards}</g:no_escape>
+<j:if test="${jvar_ctx.count == 0}">
+<section class="el-empty"><p class="eyebrow">My applications</p><h2>No applications yet</h2><p>When you apply for an open role, your application and its progress tracker will appear here.</p><div class="el-empty-feats"><span>Progress tracker</span><span>Next-step guidance</span><span>Offer responses</span></div><p><a class="button secondary" href="x_1925675_employ_0_el_careers.do">Browse open roles</a></p><small>Your application status is private to this browser session.</small></section>
+</j:if>
+</div>
+<j:if test="${jvar_ctx.ocount &gt; 0}">
+<div class="el-panel">
+<h2>My offers</h2>
+<p class="el-hint">Review the annual INR amount before responding. HR schedules your start after you accept.</p>
+<table class="el-table">
+<tr><th>Job</th><th>Offer</th><th>Actions</th></tr>
+<g:no_escape>${jvar_ctx.orows}</g:no_escape>
+</table>
+</div>
+</j:if>
+<div class="el-panel">
+<p class="el-links"><a href="x_1925675_employ_0_el_careers.do">Open jobs</a><br/>
+<a href="x_1925675_employ_0_el_onboarding.do">My onboarding and device status</a><br/>
+<a href="x_1925675_employ_0_el_exit.do">Exit and device recovery</a></p>
+</div>
+</div>
+<g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
+</html>
+</j:jelly>
+]]></html>
+        <name>el_status</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 04:52:02</sys_created_on>
+        <sys_id>22b1dcb4471c53102c35dbe4116d435f</sys_id>
+        <sys_mod_count>28</sys_mod_count>
+        <sys_name>el_status</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_22b1dcb4471c53102c35dbe4116d435f</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-21 08:23:17</sys_updated_on>
+    </sys_ui_page>
+</record_update>

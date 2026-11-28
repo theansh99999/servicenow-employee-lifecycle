@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElResumeValidator</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>ElResumeValidator</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElResumeValidator=Class.create();
+ElResumeValidator.prototype={
+ // Demo allowlist only, not malware scanning or proof that a PDF is safe to open.
+ validate:function(name,b64){
+  name=''+name;b64=''+b64;
+  function fail(m){return {ok:false,error:m};}
+  if(!/^[A-Za-z0-9_. -]{1,80}$/.test(name)||!/\.(txt|pdf)$/i.test(name))return fail('Use a simple .txt or .pdf file name.');
+  if(!b64||b64.length%4!=0||!/^[A-Za-z0-9+/]+={0,2}$/.test(b64))return fail('Resume encoding is invalid.');
+  var bytes=b64.length/4*3-(b64.slice(-2)=='=='?2:b64.slice(-1)=='='?1:0);
+  if(bytes<1||bytes>204800)return fail('Resume file is too large (200 KB max for the demo).');
+  var alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',text='',bits=0,buffer=0;
+  for(var n=0;n<b64.length;n++){var ch=b64.charAt(n);if(ch=='=')break;buffer=(buffer<<6)|alphabet.indexOf(ch);bits+=6;if(bits>=8){bits-=8;text+=String.fromCharCode((buffer>>bits)&255);}}
+  if(/\.pdf$/i.test(name)){
+   if(text.indexOf('%PDF-')!=0||text.lastIndexOf('%%EOF')<Math.max(5,text.length-2048))return fail('PDF file content does not match its extension.');
+   // OpenAction may be a normal initial page/view destination, not executable content.
+   // FontFile/FontFile2/FontFile3 streams and document metadata are normal resume content.
+   // Decode escaped PDF name bytes so /J#53 and /Java#53cript cannot bypass this check.
+   var pdfNames=text.replace(/#[0-9a-f]{2}/gi,function(h){return String.fromCharCode(parseInt(h.substring(1),16));});
+   if(/\/(JavaScript|JS|Launch|EmbeddedFile|EmbeddedFiles|EF|RichMedia|AA|SubmitForm|ImportData|GoToR|GoToE|Rendition|Movie|Sound|XFA)\b/i.test(pdfNames))return fail('Active or embedded PDF content is not allowed in this demo.');
+   return {ok:true,mime:'application/pdf',bytes:bytes};
+  }
+  if(/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(text)||/^\s*(%PDF-|MZ|PK\x03\x04)/.test(text)||/<\s*\/?\s*(script|html|iframe|object|embed|svg)\b/i.test(text))return fail('Text file content does not match a plain-text resume.');
+  return {ok:true,mime:'text/plain',bytes:bytes};
+ },
+ type:'ElResumeValidator'
+};]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 12:36:43</sys_created_on>
+        <sys_id>511c7df4479893102c35dbe4116d431d</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>ElResumeValidator</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_511c7df4479893102c35dbe4116d431d</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 12:13:20</sys_updated_on>
+    </sys_script_include>
+</record_update>
