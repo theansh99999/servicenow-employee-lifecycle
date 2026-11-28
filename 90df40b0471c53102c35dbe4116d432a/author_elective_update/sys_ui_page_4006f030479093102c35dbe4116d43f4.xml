@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="DELETE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_probe2.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide">
+<html><body><p>Scratch page (diagnostics only; no actions).</p></body></html>
+</j:jelly>
+]]></html>
+        <name>el_probe2</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:30:31</sys_created_on>
+        <sys_id>4006f030479093102c35dbe4116d43f4</sys_id>
+        <sys_mod_count>36</sys_mod_count>
+        <sys_name>el_probe2</sys_name>
+        <sys_package display_value="Employee Lifecycle (Demo)" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle (Demo)">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_4006f030479093102c35dbe4116d43f4</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 10:20:33</sys_updated_on>
+    </sys_ui_page>
+    <sys_update_version action="INSERT_OR_UPDATE">
+        <action>DELETE</action>
+        <application display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</application>
+        <file_path/>
+        <instance_id>edd6926493145758401cddd548373c14</instance_id>
+        <instance_name>dev462887</instance_name>
+        <merge_base/>
+        <name>sys_ui_page_4006f030479093102c35dbe4116d43f4</name>
+        <payload>&lt;?xml version="1.0" encoding="UTF-8"?&gt;&lt;record_update table="sys_ui_page"&gt;&lt;sys_ui_page action="INSERT_OR_UPDATE"&gt;&lt;category&gt;general&lt;/category&gt;&lt;client_script/&gt;&lt;description/&gt;&lt;direct&gt;false&lt;/direct&gt;&lt;endpoint&gt;x_1925675_employ_0_el_probe2.do&lt;/endpoint&gt;&lt;html&gt;&lt;![CDATA[&lt;?xml version="1.0" encoding="utf-8" ?&gt;
+&lt;j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide"&gt;
+&lt;html&gt;&lt;body&gt;&lt;p&gt;Scratch page (diagnostics only; no actions).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;
+&lt;/j:jelly&gt;
+]]&gt;&lt;/html&gt;&lt;name&gt;el_probe2&lt;/name&gt;&lt;processing_script/&gt;&lt;sys_class_name&gt;sys_ui_page&lt;/sys_class_name&gt;&lt;sys_created_by&gt;admin&lt;/sys_created_by&gt;&lt;sys_created_on&gt;2026-10-30 07:30:31&lt;/sys_created_on&gt;&lt;sys_id&gt;4006f030479093102c35dbe4116d43f4&lt;/sys_id&gt;&lt;sys_mod_count&gt;36&lt;/sys_mod_count&gt;&lt;sys_name&gt;el_probe2&lt;/sys_name&gt;&lt;sys_package display_value="Employee Lifecycle (Demo)" source="x_1925675_employ_0"&gt;90df40b0471c53102c35dbe4116d432a&lt;/sys_package&gt;&lt;sys_policy/&gt;&lt;sys_scope display_value="Employee Lifecycle (Demo)"&gt;90df40b0471c53102c35dbe4116d432a&lt;/sys_scope&gt;&lt;sys_update_name&gt;sys_ui_page_4006f030479093102c35dbe4116d43f4&lt;/sys_update_name&gt;&lt;sys_updated_by&gt;admin&lt;/sys_updated_by&gt;&lt;sys_updated_on&gt;2026-10-30 10:20:33&lt;/sys_updated_on&gt;&lt;/sys_ui_page&gt;&lt;/record_update&gt;</payload>
+        <payload_hash>-1221906904</payload_hash>
+        <record_name>el_probe2</record_name>
+        <reverted_from/>
+        <source>14df40b0471c53102c35dbe4116d4361</source>
+        <source_table>sys_update_set</source_table>
+        <state>previous</state>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 10:20:33</sys_created_on>
+        <sys_id>3aec197c479493102c35dbe4116d43c0</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_recorded_at>1a18c5353070000001</sys_recorded_at>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 10:20:33</sys_updated_on>
+        <type>UI Page</type>
+        <update_guid>36ec197c409493104fb6ae81c88e04bf</update_guid>
+        <update_guid_history>36ec197c409493104fb6ae81c88e04bf:-1221906904,95a991f46a949310740e9c47095eb272:686059834,6b0911b4fe9493107dfb80f00211a193:1092181130,1b381df03c949310d03a94eb171b6b43:119097957,07b599fcdd549310e5f087e76bc47beb:-1867843223,add4597cae549310bea2a64ce998fa6c:1604515957,f7549db82d549310675f797a306b8b94:758966745,4cf3ddf8c05493109cf4e6574cdfd86d:-1489802409,ec93d1f809549310680c8410b88fe2d5:1894971098,0392157839549310dc4e3d8a25e6d1a1:-534372475,c69ef87063d09310ef8e2216aa0db932:1784742784,6faabc789390931042706d4bdaaf9915:163083306,6e893cb42b9093107d1cbc0cdad540f5:914866607,de79f8b471909310522784899a046602:674863826,f259f4b43b90931097c8b9f00741c469:-960605688,8639f0b4a89093107bd501974bbc6856:781145513,b62970b4bc9093106d3e1654e03a4ff6:205413876,7a09b8740f909310d1776f5bae6e87da:500683175,8c48f0348c909310cab384afbe108100:2091103386,8318703410909310e69873b0409435af:1211076373,a308703437909310dc5fe5222480bc0c:879969140,24e7f8f0fa909310a17d7725ed22faa4:-164323397,15d7b8f00a909310d2adeed6f606056b:1906324009,96b774f05e909310619504f054764cc8:-1313005017,bea734f0e5909310bbbef266669209c1:1211076373,df8770f0c49093106fe87f45f571f8d1:2091103386,0d673cb01b9093102e51cbf261a15807:-720995938,9a57f4b099909310877421195a384f43:-2060437492,2437b4b0c1909310e055ac8e0a282554:1646560270,39f630b0d1909310be039bacff1d6716:-144584912,cbc6f8707a909310e73936b78c172560:-1262503744,3bb67870689093107f40ed1301c5857a:1654401738,b3a63870d890931004b843ee6cc39104:1045307616,a0a6b470b9909310635e2690b51e310d:-1854022235,4c96b070c8909310bd50aada3276f34f:-1131244885,d6767070469093106d7c9bd2a33182c5:-931063052,c406f0300a909310dbecdc420309dcf7:79695776</update_guid_history>
+    </sys_update_version>
+    <sys_metadata_delete action="INSERT_OR_UPDATE">
+        <sys_audit_delete/>
+        <sys_class_name>sys_metadata_delete</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 18:22:32</sys_created_on>
+        <sys_db_object display_value="" name="sys_ui_page">sys_ui_page</sys_db_object>
+        <sys_id>9a619999afa54395a548bfb602054789</sys_id>
+        <sys_metadata>4006f030479093102c35dbe4116d43f4</sys_metadata>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>el_probe2</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_parent/>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_scope_delete display_value="">0401d4fc4712406882468428c2564790</sys_scope_delete>
+        <sys_update_name>sys_ui_page_4006f030479093102c35dbe4116d43f4</sys_update_name>
+        <sys_update_version display_value="sys_ui_page_4006f030479093102c35dbe4116d43f4">3aec197c479493102c35dbe4116d43c0</sys_update_version>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 18:22:32</sys_updated_on>
+    </sys_metadata_delete>
+</record_update>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="33c0dcf0471c53102c35dbe4116d4334" label="EL Job Posting" max_length="40" name="x_1925675_employ_0_job" type="collection">
+        <element label="Location" max_length="100" name="u_location" type="string"/>
+        <element label="Description" max_length="4000" name="u_description" type="string"/>
+        <element label="Openings" max_length="40" name="u_openings" type="integer"/>
+        <element label="Department" max_length="100" name="u_department" type="string"/>
+        <element choice="1" label="Status" max_length="40" name="u_status" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Published" sequence="2" value="published"/>
+                <element inactive_on_update="false" label="Draft" sequence="1" value="draft"/>
+                <element inactive_on_update="false" label="Closed" sequence="3" value="closed"/>
+            </choice>
+        </element>
+        <element display="true" label="Title" max_length="160" name="u_title" type="string"/>
+    </element>
+</database>

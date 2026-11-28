@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>true</direct>
+        <endpoint>x_1925675_employ_0_el_onboarding.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide">
+<g:evaluate var="jvar_c" object="true">
+var c={allowed:false,rows:"",msg:"",token:""};
+try{
+var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr');
+var it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
+var cand=gs.hasRole('x_1925675_employ_0.candidate');c.allowed=hr||it||cand;
+var ux=new ElExperience();function esc(s){return ux.esc(s);}
+var action=''+RP.getParameterValue('sysparm_action');
+if(!c.allowed)throw new Error('Onboarding access denied');
+if(action=='complete'){
+ var token=''+gs.getSession().getClientData('el_onboard_csrf');
+ gs.getSession().putClientData('el_onboard_csrf','');
+ if(!token||token!=''+RP.getParameterValue('el_token'))throw new Error('Expired form. Refresh and try again.');
+ if(!hr&amp;&amp;!it)throw new Error('HR or IT required');
+ new ElOnboardingDemo().complete(''+RP.getParameterValue('task_id'),''+RP.getParameterValue('evidence'),''+RP.getParameterValue('serial'));
+ c.msg='Task completed. No real account or access was created.';
+}
+c.token=GlideSecureRandomUtil.getSecureRandomString(32);gs.getSession().putClientData('el_onboard_csrf',c.token);
+var t=new GlideRecordSecure('x_1925675_employ_0_onboarding_task');
+if(!hr&amp;&amp;!it)t.addQuery('u_application.u_candidate.u_user',gs.getUserID());
+var appFilter=''+(RP.getParameterValue('application')||'');if(/^[a-f0-9]{32}$/.test(appFilter)){t.addQuery('u_application',appFilter);}
+if(RP.getParameterValue('show_fixtures')!='1'){ux.hideFixtures(t,'u_application');}
+t.orderBy('u_application');t.orderBy('u_key');t.query();
+while(t.next()){
+ var app=new GlideRecordSecure('x_1925675_employ_0_application');var appVisible=(!it||hr||cand)&amp;&amp;app.get(t.getValue('u_application'));if(!appVisible&amp;&amp;!it)continue;
+ var candidate=new GlideRecordSecure('x_1925675_employ_0_candidate');var candidateVisible=appVisible&amp;&amp;candidate.get(app.getValue('u_candidate'));if(!candidateVisible&amp;&amp;!it)continue;
+ if(RP.getParameterValue('show_fixtures')!='1' &amp;&amp; appVisible &amp;&amp; ux.fixture(app.getValue('u_status_detail'),candidateVisible?candidate.getValue('u_name'):'')){continue;}
+ var job=new GlideRecordSecure('x_1925675_employ_0_job');var title=appVisible&amp;&amp;job.get(app.getValue('u_job'))?job.getValue('u_title'):'Application';
+ c.rows+='&lt;section class="card"&gt;&lt;p class="eyebrow"&gt;'+esc(candidateVisible?candidate.getValue('u_name'):'Onboarding task '+(''+t.getUniqueValue()).substring(0,8))+' | '+esc(title)+'&lt;/p&gt;&lt;h2&gt;'+esc(t.getValue('u_title'))+'&lt;/h2&gt;&lt;p&gt;&lt;span class="muted"&gt;'+esc(t.getValue('u_team'))+' team&lt;/span&gt; &lt;span class="el-badge '+(t.getValue('u_status')=='pending'?'el-wait':'el-ok')+'"&gt;'+esc(t.getValue('u_status'))+'&lt;/span&gt;&lt;/p&gt;';
+ if(t.getValue('u_evidence'))c.rows+='&lt;p&gt;'+esc(t.getValue('u_evidence'))+'&lt;/p&gt;';
+ if(t.getValue('u_device')){var d=new GlideRecordSecure('x_1925675_employ_0_device');if(d.get(t.getValue('u_device')))c.rows+='&lt;p&gt;Device: '+esc(d.getValue('u_asset_tag'))+'&lt;br/&gt;Serial: '+esc(d.getValue('u_serial_number'))+'&lt;br/&gt;Status: '+esc(d.getValue('u_status'))+'&lt;/p&gt;';}
+ var canComplete=(t.getValue('u_team')=='HR'?hr:it)&amp;&amp;t.getValue('u_status')=='pending'&amp;&amp;(appVisible?app.getValue('u_stage')=='joined':it);
+ if(canComplete){c.rows+='&lt;form method="post"&gt;&lt;input type="hidden" name="sysparm_action" value="complete"/&gt;&lt;input type="hidden" name="task_id" value="'+esc(t.getUniqueValue())+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(c.token)+'"/&gt;&lt;label&gt;Completion evidence&lt;textarea name="evidence" required="required" minlength="8" maxlength="900"&gt;&lt;/textarea&gt;&lt;/label&gt;';
+ if(t.getValue('u_key').split(':')[1]=='device')c.rows+='&lt;label&gt;Ledger serial number&lt;input name="serial" required="required" placeholder="DEMO-LAPTOP-001" pattern="DEMO-[A-Za-z0-9-]{4,60}"/&gt;&lt;/label&gt;';
+ c.rows+='&lt;button type="submit"&gt;Complete task&lt;/button&gt;&lt;/form&gt;';}
+ c.rows+='&lt;/section&gt;';
+}
+if(!c.rows)c.rows='&lt;section class="el-empty"&gt;&lt;p class="eyebrow"&gt;Onboarding&lt;/p&gt;&lt;h2&gt;No onboarding activities yet&lt;/h2&gt;&lt;p&gt;New employee onboarding records will appear here after HR confirms a joining.&lt;/p&gt;&lt;div class="el-empty-feats"&gt;&lt;span&gt;HR documentation&lt;/span&gt;&lt;span&gt;IT equipment&lt;/span&gt;&lt;span&gt;System access&lt;/span&gt;&lt;span&gt;Orientation&lt;/span&gt;&lt;/div&gt;&lt;p&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_hr.do"&gt;View recruitment pipeline&lt;/a&gt;&lt;/p&gt;&lt;small&gt;Tasks are created automatically when a candidate reaches the Joining stage.&lt;/small&gt;&lt;/section&gt;';
+}catch(e){c.msg=e.message||(''+e);}
+c.msg=new ElExperience().clean(c.msg);c;
+</g:evaluate>
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("onboarding"),footer:u.footer()});</g:evaluate><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>EL Onboarding</title><g:no_escape>${jvar_ui.css}</g:no_escape></head><body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Onboarding and IT readiness</h1><p class="subtitle">Track HR and IT readiness checklists after a candidate joins.</p></div><p style="margin:0"><a class="button secondary" href="x_1925675_employ_0_el_dashboard.do">HR / IT dashboard</a></p></div><p class="notice">Complete HR and IT readiness checklists after actual joining. Device records use a separate ledger. Account creation is not connected to external systems.</p><p><a href="x_1925675_employ_0_el_hr.do">HR console</a><span class="nav-separator" aria-hidden="true">|</span><a href="x_1925675_employ_0_el_status.do">Candidate status</a></p><p>${jvar_c.msg}</p><j:if test="${jvar_c.allowed}"><g:no_escape>${jvar_c.rows}</g:no_escape></j:if><p class="muted">Diagnostic history is hidden by default. <a href="x_1925675_employ_0_el_onboarding.do?show_fixtures=1">Include diagnostic history</a></p></main><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body></html></j:jelly>
+]]></html>
+        <name>el_onboarding</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:31:55</sys_created_on>
+        <sys_id>504d217c471893102c35dbe4116d4361</sys_id>
+        <sys_mod_count>11</sys_mod_count>
+        <sys_name>el_onboarding</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_504d217c471893102c35dbe4116d4361</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-21 08:05:38</sys_updated_on>
+    </sys_ui_page>
+</record_update>

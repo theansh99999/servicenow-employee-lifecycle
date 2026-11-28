@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="a0d01034471c53102c35dbe4116d430a" label="El Interview" max_length="40" name="x_1925675_employ_0_interview" type="collection">
+        <element label="Feedback notes" max_length="1000" name="u_feedback_notes" type="string"/>
+        <element label="Scheduled at" max_length="40" name="u_scheduled_at" type="glide_date_time"/>
+        <element label="Feedback score (1-10)" max_length="40" name="u_feedback_score" type="integer"/>
+        <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
+        <element choice="1" label="Outcome" max_length="40" name="u_outcome" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Cancelled" sequence="4" value="cancelled"/>
+                <element inactive_on_update="false" label="Pending" sequence="1" value="pending"/>
+                <element inactive_on_update="false" label="Fail" sequence="3" value="fail"/>
+                <element inactive_on_update="false" label="Pass" sequence="2" value="pass"/>
+            </choice>
+        </element>
+        <element label="Interviewer" max_length="32" name="u_interviewer" reference="sys_user" type="reference"/>
+        <index name="index">
+            <element name="u_application"/>
+        </index>
+        <index name="index2">
+            <element name="u_interviewer"/>
+        </index>
+    </element>
+</database>

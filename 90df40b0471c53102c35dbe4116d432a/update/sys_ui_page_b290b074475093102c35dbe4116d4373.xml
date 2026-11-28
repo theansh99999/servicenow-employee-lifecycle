@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_test.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:g2="null">
+<g:evaluate var="jvar_ctx" object="true">
+    // EL demo mock assessment page (Phase 3). Demo-only: mock adapter, no external service.
+    var ctx = { msg: "", err: "", bg: "#e6f4e6", state: "", token: "", ctoken: "", q0: "", q1: "", q2: "", q3: "", q4: "" };
+    try {
+    
+
+    var guestView = gs.getUserName() == "guest";
+    var guestId = "" + gs.getSession().getClientData("el_guest_candidate");
+        // Public careers applicants retain session ownership even while signed in.
+        var sessionCandidate = new GlideRecord("x_1925675_employ_0_candidate");
+        var sessionOwned = /^[a-f0-9]{32}$/.test(guestId) &amp;&amp; sessionCandidate.get(guestId) &amp;&amp; !sessionCandidate.getValue("u_user");
+        guestView = guestView || sessionOwned;
+    // Stepwise ACL-enforced lookup of the candidate user who owns a test record.
+    // (Scoped GRS multi-level dot-walks are fenced post-flush; each get is ACL-checked separately.)
+    function elTestOwnerId(trec) {
+        try {
+            var a = guestView ? new GlideRecord("x_1925675_employ_0_application") : new GlideRecordSecure("x_1925675_employ_0_application");
+            if (!a.get("" + trec.u_application)) { return ""; }
+            var c = guestView ? new GlideRecord("x_1925675_employ_0_candidate") : new GlideRecordSecure("x_1925675_employ_0_candidate");
+            if (!c.get("" + a.u_candidate)) { return ""; }
+            // Only the current server-session guest candidate can own this test.
+            if (guestView) { return /^[a-f0-9]{32}$/.test(guestId) &amp;&amp; ("" + c.sys_id) == guestId &amp;&amp; !c.getValue("u_user") ? ("" + gs.getUserID()) : ""; }
+            return "" + c.u_user;
+        } catch (e) { return ""; }
+    }
+    // Field-level ACL assertion: every user-authored field must be individually writable.
+    // === FIELD AUTHORIZATION BASIS (audit 2026-10-30, this PDI) ===
+    // ACLs: no sys_security_acl row names this app's tables or fields. The only matching rules are
+    // the instance wildcard ACLs ("*" write/delete, "*.*" create): active, empty role lists, scripts
+    // gating on glide.sm.default_mode / GlideSecurityManager, admin_overrides set on the "*" rules.
+    // Record-level canWrite()/canCreate() reflects that governing decision and stays the primary check.
+    // No global ACL was or will be modified for this demo.
+    // Dictionary: every allowlisted field is active with read_only=0. (Audit caught a schema bug:
+    // interview.u_status does not exist - it was dropped from the schedule insert; isValidField
+    // fails closed on unknown fields.)
+    // Platform sentinel: this PDI returns a null GlideElement from getElement() for some valid fields
+    // (probe: all interview fields on an initialized record; u_feedback_score/u_feedback_notes,
+    // u_rejection_reason, u_selection_reason even on loaded records; storage writes verified to
+    // persist). When an element exists we require el.canWrite(). When the sentinel appears we fail
+    // closed on isValidField and rely on the record-level check plus the exact table+fields+operation
+    // allowlist in the per-operation function. There is no shared/reusable field helper.
+    // UPDATE test_result {u_answers} - the ONLY candidate-authored field. Call-site preconditions: CSRF session token; test belongs to the signed-in candidate (ownership re-checked); current status == sent (replay blocked). u_score, u_status and u_completed_at are server-computed: they are written only by the guard business rule, which recomputes them from the submitted answers; any client-supplied result value is ignored by this page.
+    function authzSubmitAnswers(t2) {
+        var F = ["u_answers"];
+        for (var i = 0; i &lt; F.length; i++) {
+            var el = t2.getElement(F[i]);
+            if (el) { if (!el.canWrite()) { return false; } }
+            else if (!t2.isValidField(F[i])) { return false; }
+        }
+        return true;
+    }
+    var action = "" + (RP.getParameterValue("sysparm_action") || "");
+        var ad = new ElTestAdapter();
+        if (action != "submit") { var nt = GlideSecureRandomUtil.getSecureRandomString(32); gs.getSession().putClientData("el_test_token", nt); ctx.ctoken = nt; }
+        else { ctx.ctoken = "" + gs.getSession().getClientData("el_test_token"); }
+        ctx.token = "" + (RP.getParameterValue("sysparm_token") || RP.getParameterValue("token") || "");
+        function findTest(tok) {
+            var t = guestView ? new GlideRecord("x_1925675_employ_0_test_result") : new GlideRecordSecure("x_1925675_employ_0_test_result");
+            t.addQuery("u_token", tok); t.query();
+            return t.next() ? t : null;
+        }
+        if (action == "submit") {
+            if ((ctx.ctoken.length != 32 || ("" + RP.getParameterValue("el_token")) != ctx.ctoken)) {
+                ctx.msg = "Session check failed. Reload the page and try again."; ctx.bg = "#f4e6e6"; ctx.state = "done";
+            } else {
+                var t2 = findTest(ctx.token);
+                if (!t2) { ctx.msg = "Test not found."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+                else if (elTestOwnerId(t2) != ("" + gs.getUserID())) { ctx.msg = "This test does not belong to you."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+                else if (("" + t2.u_status) != "sent") { ctx.msg = "This test was already completed."; ctx.state = "done"; }
+                else {
+                    // The candidate submits ANSWERS only. The guard rule recomputes score and
+                    // pass/fail server-side from those answers; any client-supplied result is ignored.
+                    var ans = ["" + RP.getParameterValue("a0"), "" + RP.getParameterValue("a1"), "" + RP.getParameterValue("a2"), "" + RP.getParameterValue("a3"), "" + RP.getParameterValue("a4")];
+                    if (!guestView &amp;&amp; (!t2.canWrite() || !authzSubmitAnswers(t2))) { ctx.msg = "Not permitted to submit this test."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+                    else {
+                    t2.u_answers = JSON.stringify(ans);
+                    gs.getSession().putClientData("el_mock_test_submit", "" + t2.sys_id);
+                    if (guestView) { gs.getSession().putClientData("el_guest_test_submit", "" + t2.sys_id); }
+                    if (t2.update()) {
+                        var t2b = guestView ? new GlideRecord("x_1925675_employ_0_test_result") : new GlideRecordSecure("x_1925675_employ_0_test_result");
+                        if (t2b.get(ctx.token.length ? t2.getValue("sys_id") : "")) {
+                            var sc = parseInt("" + t2b.u_score);
+                            ctx.state = "done";
+                            if (("" + t2b.u_status) == "passed") { ctx.msg = "Test submitted. You passed with " + sc + "%. HR will review the next step."; }
+                            else { ctx.msg = "Test submitted. Your score was " + sc + "% (pass mark " + ad.PASS_MARK + "%). HR will review."; ctx.bg = "#f4f0e0"; }
+                        } else { ctx.msg = "Test submitted. HR will review."; ctx.state = "done"; }
+                    } else { ctx.msg = "Could not save the result."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+                    }
+                }
+            }
+        } else {
+            var t3 = ctx.token ? findTest(ctx.token) : null;
+            if (!ctx.token || !t3) { ctx.msg = "Test not found. Use the exact link sent by HR."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+            else if (elTestOwnerId(t3) != ("" + gs.getUserID())) { ctx.msg = "This test does not belong to you."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+            else if (("" + t3.u_status) != "sent") { ctx.msg = "This test was already completed."; ctx.state = "done"; }
+            else { ctx.state = "form"; for (var qi = 0; qi &lt; 5; qi++) { ctx["q" + qi] = ad.questionAt(qi); } }
+        }
+    } catch (eTop) { ctx.err = "" + eTop; }
+    ctx;
+</g:evaluate>
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("test"),footer:u.footer()});</g:evaluate><html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Skills assessment</title><g:no_escape>${jvar_ui.css}</g:no_escape></head>
+<body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main>
+<h2>Skills assessment</h2>
+<p><em>This built-in assessment is not connected to an external proctoring service. Submit your answers once, then check My applications for your result.</em></p>
+<j:if test="${jvar_ctx.err != ''}">
+  <p style="padding:8px;border:1px solid #888;background:#f4e6e6;">Page error: ${jvar_ctx.err}</p>
+</j:if>
+<j:if test="${jvar_ctx.msg != ''}">
+  <p style="padding:8px;border:1px solid #888;background:${jvar_ctx.bg};">${jvar_ctx.msg}</p>
+</j:if>
+<j:if test="${jvar_ctx.state == 'form'}">
+<form method="post" action="x_1925675_employ_0_el_test.do">
+  <input type="hidden" name="sysparm_action" value="submit"/>
+  <input type="hidden" name="sysparm_token" value="${jvar_ctx.token}"/>
+  <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+  <p>1. ${jvar_ctx.q0}<br/><input type="text" name="a0" size="30"/></p>
+  <p>2. ${jvar_ctx.q1}<br/><input type="text" name="a1" size="30"/></p>
+  <p>3. ${jvar_ctx.q2}<br/><input type="text" name="a2" size="30"/></p>
+  <p>4. ${jvar_ctx.q3}<br/><input type="text" name="a3" size="30"/></p>
+  <p>5. ${jvar_ctx.q4}<br/><input type="text" name="a4" size="30"/></p>
+  <p><input type="submit" value="Submit assessment"/></p>
+</form>
+</j:if>
+<p><a href="x_1925675_employ_0_el_status.do">My application status</a></p>
+</main><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
+</html>
+</j:jelly>]]></html>
+        <name>el_test</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 07:06:57</sys_created_on>
+        <sys_id>b290b074475093102c35dbe4116d4373</sys_id>
+        <sys_mod_count>15</sys_mod_count>
+        <sys_name>el_test</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_b290b074475093102c35dbe4116d4373</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-16 17:14:50</sys_updated_on>
+    </sys_ui_page>
+</record_update>

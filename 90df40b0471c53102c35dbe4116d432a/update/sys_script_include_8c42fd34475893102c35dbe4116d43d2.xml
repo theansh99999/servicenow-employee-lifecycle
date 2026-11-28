@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElExitDemo</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>ElExitDemo</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElExitDemo=Class.create();
+ElExitDemo.prototype={
+ P:'x_1925675_employ_0_',
+ _role:function(r){return gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.'+r);},
+ _app:function(id){var a=new GlideRecord(this.P+'application');if(!a.get(id)||a.getValue('u_stage')!='offboarding'||a.getValue('u_offboard_confirmed')!='1')throw new Error('Explicit HR offboarding required');return a;},
+ _write:function(table,id,v){var r=new GlideRecord(this.P+table);if(id){if(!r.get(id))throw new Error('Missing record');}else r.initialize();gs.getSession().putClientData('el_p6_write',JSON.stringify({user:''+gs.getUserID(),table:r.getTableName(),id:id||'new',op:id?'update':'insert',values:v}));try{for(var k in v)r.setValue(k,v[k]);var saved=id?r.update():r.insert();if(!saved)throw new Error('Exit demo write rejected');return ''+saved;}finally{gs.getSession().putClientData('el_p6_write','');}},
+ start:function(id){
+  if(!this._role('hr'))throw new Error('HR only');this._app(id);
+  var due=new GlideDateTime();due.addDaysUTC(7);
+  var items=[['hr_exit','HR exit and document checklist','HR','9605c4b8479853102c35dbe4116d430c',''],['revoke','Mock account and access revocation','IT','5205c4b8479853102c35dbe4116d431a','']];
+  var d=new GlideRecord(this.P+'device');d.addQuery('u_application',id);d.addQuery('u_status','assigned');d.query();while(d.next())items.push(['return_'+d.getUniqueValue(),'Recover synthetic device '+d.getValue('u_serial_number'),'IT','5205c4b8479853102c35dbe4116d431a',d.getUniqueValue()]);
+  for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'exit_task');t.addQuery('u_key',id+':'+x[0]);t.query();if(!t.hasNext()){var v={u_application:id,u_key:id+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:'Pending simulated exit checklist.',u_due_at:''+due};if(x[4])v.u_device=x[4];this._write('exit_task','',v);}}
+  return true;
+ },
+ complete:function(id,evidence){
+  var t=new GlideRecord(this.P+'exit_task');if(!t.get(id))throw new Error('Task missing');if(t.getValue('u_team')=='HR'?!this._role('hr'):!this._role('it'))throw new Error('Assigned team only');this._app(t.getValue('u_application'));if(t.getValue('u_status')!='pending')throw new Error('Task already completed');
+  evidence=(''+(evidence||'')).trim();if(evidence.length<8||evidence.length>900)throw new Error('Enter 8-900 characters of evidence');
+  if(t.getValue('u_device')){var d=new GlideRecord(this.P+'device');if(!d.get(t.getValue('u_device'))||d.getValue('u_application')!=t.getValue('u_application'))throw new Error('Device/application mismatch');if(d.getValue('u_status')=='assigned')this._write('device',d.getUniqueValue(),{u_status:'returned',u_returned_at:''+new GlideDateTime()});else if(d.getValue('u_status')!='returned')throw new Error('Device cannot be returned from this state');}
+  this._write('exit_task',id,{u_status:'complete',u_evidence:evidence,u_completed_at:''+new GlideDateTime()});return true;
+ },
+ ready:function(id){
+  this._app(id);var required=['hr_exit','revoke'];for(var i=0;i<required.length;i++){var r=new GlideRecord(this.P+'exit_task');r.addQuery('u_key',id+':'+required[i]);r.addQuery('u_status','complete');r.query();if(!r.hasNext())return false;}
+  var t=new GlideRecord(this.P+'exit_task');t.addQuery('u_application',id);t.addQuery('u_status','!=','complete');t.query();if(t.hasNext())return false;
+  var d=new GlideRecord(this.P+'device');d.addQuery('u_application',id);d.addQuery('u_status','!=','returned');d.query();return !d.hasNext();
+ },
+ close:function(id){if(!this._role('hr'))throw new Error('HR only');if(!this.ready(id))throw new Error('Complete all exit tasks and recover every device first');var a=this._app(id);gs.getSession().putClientData('el_exit_close',(''+gs.getUserID())+':'+id);try{a.setValue('u_stage','offboarded');a.setValue('u_status_detail','Offboarded; synthetic exit checks complete and all demo devices returned.');var saved=a.update();if(!saved)throw new Error('Closure rejected');}finally{gs.getSession().putClientData('el_exit_close','');}return true;},
+ type:'ElExitDemo'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:53:45</sys_created_on>
+        <sys_id>8c42fd34475893102c35dbe4116d43d2</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>ElExitDemo</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_8c42fd34475893102c35dbe4116d43d2</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:53:45</sys_updated_on>
+    </sys_script_include>
+</record_update>

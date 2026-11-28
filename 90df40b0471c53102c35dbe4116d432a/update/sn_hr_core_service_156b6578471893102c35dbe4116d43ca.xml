@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sn_hr_core_service">
+    <sn_hr_core_service action="INSERT_OR_UPDATE">
+        <active>false</active>
+        <approval_options/>
+        <auto_close_case>false</auto_close_case>
+        <auto_close_offset>0</auto_close_offset>
+        <badge display_value="HR">6439a617c3b00300b599b4ad81d3ae57</badge>
+        <case_creation_service_config/>
+        <case_options/>
+        <close_when/>
+        <description>Synthetic onboarding only. HR welcome, mock IT provisioning and device readiness. No real accounts or messages.</description>
+        <flow/>
+        <fulfillment_instructions/>
+        <fulfillment_type>lifecycle_event</fulfillment_type>
+        <header_config_opened_for display_value="Default for opened for/approver">86d9872eb3900300f5302ddc16a8dc8b</header_config_opened_for>
+        <header_config_subject_person display_value="Default for subject person/task assigned to">c4e9872eb3900300f5302ddc16a8dc91</header_config_subject_person>
+        <hr_criteria/>
+        <le_type display_value="EL Demo Onboarding">c659e574471893102c35dbe4116d439d</le_type>
+        <name>EL Demo Onboarding</name>
+        <producer/>
+        <service_table>sn_hr_le_case</service_table>
+        <service_table_fields/>
+        <subject_person_access>true</subject_person_access>
+        <subject_person_related_lists/>
+        <sys_class_name>sn_hr_core_service</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 11:24:06</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_id>156b6578471893102c35dbe4116d43ca</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>EL Demo Onboarding</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sn_hr_core_service_156b6578471893102c35dbe4116d43ca</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:24:06</sys_updated_on>
+        <template/>
+        <topic_detail display_value="EL Demo Onboarding">487a69f4471893102c35dbe4116d43e8</topic_detail>
+        <value>el_demo_onboarding</value>
+        <workflow_detail/>
+    </sn_hr_core_service>
+    <sys_translated_text action="delete_multiple" query="documentkey=156b6578471893102c35dbe4116d43ca"/>
+</record_update>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElTestIntegration</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Optional REST bridge to Ansh external proctored-test system. Mock stays default; see header comment for setup.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElTestIntegration</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElTestIntegration = Class.create();
+ElTestIntegration.prototype = {
+    // OPTIONAL external proctored-test integration for Ansh's real test system (OFF by default).
+    // Demo keeps using the built-in mock (ElTestAdapter) until these system properties are set:
+    //   x_1925675_employ_0.test.mode         = "rest"      (default "mock")
+    //   x_1925675_employ_0.test.endpoint_url = "https://<his-system>/api/tests"
+    //   x_1925675_employ_0.test.api_key      = "<his API key>" (password-type property, never in code)
+    // Request contract (POST JSON): {application_id, callback_token, callback_url}
+    // Response contract (JSON):     {"test_link": "https://..."} (https only, <=500 chars)
+    // Result callback: his system POSTs {token, score 0-100, status: "passed"|"failed"} to
+    //   POST /api/x_1925675_employ_0/el_test_result/result using Basic auth.
+    // SETUP (when he connects his system):
+    //   1. Integration user el.test.integration (web-service-only, role test_integration)
+    //      is pre-created on this instance; set its password from the saved vault entry.
+    //      (Original manual step: create a dedicated integration user, mark it
+    //      "Web service access only", give it ONLY the role x_1925675_employ_0.test_integration
+    //      (created for this; grants write on test_result only - NOT the hr role).
+    //   2. Set the 3 properties above. External system must accept our POST
+    //      {application_id, callback_token, callback_url} and later POST the result back.
+    // NOTES: the callback token is visible to the owning candidate (it is also their test
+    //   link secret) but is useless without an account holding the integration/hr/admin role -
+    //   the test_result guard BR aborts score/status writes from anyone else. Results are
+    //   accepted only while the test is pending (409 after completion). Duplicate
+    //   concurrent callbacks are safe: the claim is ONE atomic UPDATE guarded by
+    //   status='sent', so only the first lands and the rest get 409.
+    //   The external system is authoritative for pass/fail; values are recorded verbatim.
+    //   endpoint_url must be https; it is an admin-set outbound target (SSRF care: his own URL).
+    // Safety: results are accepted only while the test is still pending (status=sent);
+    // a second POST for the same token gets 409 and changes nothing. On ANY external error
+    // or missing config, createExternalTest returns null and the caller falls back to the mock.
+    PROP_MODE: "x_1925675_employ_0.test.mode",
+    PROP_URL: "x_1925675_employ_0.test.endpoint_url",
+    PROP_KEY: "x_1925675_employ_0.test.api_key",
+    isExternalEnabled: function() {
+        return ("" + gs.getProperty(this.PROP_MODE, "mock")) == "rest"
+            && ("" + gs.getProperty(this.PROP_URL, "")).indexOf("https://") == 0;
+    },
+    createExternalTest: function(appId) {
+        if (!this.isExternalEnabled()) { return null; }
+        try {
+            // Idempotent: one pending test per application, same as clicking once.
+            var pend = new GlideRecord("x_1925675_employ_0_test_result");
+            pend.addQuery("u_application", appId);
+            pend.addQuery("u_status", "sent");
+            pend.setLimit(1);
+            pend.query();
+            if (pend.next()) {
+                gs.warning("ElTestIntegration: pending test already exists for application " + appId + " - not creating a duplicate");
+                return "" + pend.u_token;
+            }
+            var app = new GlideRecord("x_1925675_employ_0_application");
+            if (!app.get(appId)) { return null; }
+            var token = "ext-" + GlideSecureRandomUtil.getSecureRandomString(28);
+            var payload = {
+                application_id: appId,
+                callback_token: token,
+                callback_url: gs.getProperty("glide.servlet.uri") + "api/x_1925675_employ_0/el_test_result/result"
+            };
+            var r = new sn_ws.RESTMessageV2();
+            r.setEndpoint("" + gs.getProperty(this.PROP_URL));
+            r.setHttpMethod("post");
+            r.setRequestHeader("Content-Type", "application/json");
+            var key = "" + gs.getProperty(this.PROP_KEY, "");
+            if (key != "") { r.setRequestHeader("Authorization", "Bearer " + key); }
+            r.setRequestBody(JSON.stringify(payload));
+            var resp = r.execute();
+            var code = resp.getStatusCode();
+            if (code != 200 && code != 201) {
+                gs.error("ElTestIntegration: external test creation HTTP " + code + " - falling back to mock");
+                return null;
+            }
+            var body = JSON.parse(resp.getBody());
+            var link = body && body.test_link ? ("" + body.test_link) : "";
+            if (link.indexOf("https://") != 0 || link.length > 500) {
+                gs.error("ElTestIntegration: response test_link missing or not https - falling back to mock");
+                return null;
+            }
+            var t = new GlideRecord("x_1925675_employ_0_test_result");
+            t.initialize();
+            t.u_application = appId;
+            t.u_token = token;
+            t.u_link = link;
+            t.u_status = "sent";
+            t.u_sent_at = new GlideDateTime();
+            t.insert();
+            return token;
+        } catch (e) {
+            gs.error("ElTestIntegration: " + e + " - falling back to mock");
+            return null;
+        }
+    },
+    // Returns: "ok" | "not_found" | "not_pending" | "invalid" | "disabled" (external mode off)
+    // Returns: "ok" | "not_found" | "not_pending" | "invalid" | "disabled" (external mode off)
+    recordExternalResult: function(token, score, status) {
+        if (!this.isExternalEnabled()) { return "disabled"; } // external mode off (default mock): callback records nothing
+        token = ("" + (token || "")).trim();
+        status = ("" + (status || "")).trim();
+        var n = parseInt(score, 10);
+        if (token == "" || token.length > 64 || token.indexOf("ext-") != 0) { return "invalid"; } // only externally-created (ext-*) tokens may complete via callback; mock rows are unreachable
+        if (status != "passed" && status != "failed") { return "invalid"; }
+        if (isNaN(n) || n < 0 || n > 100) { return "invalid"; }
+        // Atomic claim: ONE single UPDATE ... WHERE u_token=? AND u_status='sent' (one SQL
+        // statement via updateMultiple; its return value is undefined in scoped apps, so a
+        // per-call random nonce marks the row - the re-read nonce proves THIS call won).
+        var nonce = GlideSecureRandomUtil.getSecureRandomString(24);
+        var t = new GlideRecord("x_1925675_employ_0_test_result");
+        t.addQuery("u_token", token);
+        t.addQuery("u_status", "sent");
+        t.setValue("u_score", n);
+        t.setValue("u_status", status);
+        t.setValue("u_completed_at", new GlideDateTime());
+        t.setValue("u_completion_nonce", nonce);
+        try { t.updateMultiple(); } catch (e) {} // guard-BR abort (e.g. candidate forgery) leaves the row untouched
+        var chk = new GlideRecord("x_1925675_employ_0_test_result");
+        chk.addQuery("u_token", token);
+        chk.setLimit(1);
+        chk.query();
+        if (!chk.next()) { return "not_found"; }
+        if (("" + chk.u_completion_nonce) == nonce && ("" + chk.u_status) == status) { return "ok"; }
+        return "not_pending";
+    },
+    type: "ElTestIntegration"
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 18:32:37</sys_created_on>
+        <sys_id>be8d07704714d3102c35dbe4116d439e</sys_id>
+        <sys_mod_count>6</sys_mod_count>
+        <sys_name>ElTestIntegration</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_be8d07704714d3102c35dbe4116d439e</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 20:39:42</sys_updated_on>
+    </sys_script_include>
+</record_update>

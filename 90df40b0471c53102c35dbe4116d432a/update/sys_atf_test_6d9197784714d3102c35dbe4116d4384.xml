@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_atf_test">
+    <sys_atf_test action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <copied_from/>
+        <description>Server-side read-only assertions for the lifecycle demo: journey coherence, orphan checks, fixture retention, integration mock default, guard BR active, table access flags. Creates and deletes no records.</description>
+        <enable_parameterized_testing>false</enable_parameterized_testing>
+        <fail_on_server_error>false</fail_on_server_error>
+        <name>EL demo - lifecycle read-only smoke (no deletes)</name>
+        <parameters/>
+        <remember/>
+        <sn_atf_tg_generated>false</sn_atf_tg_generated>
+        <sys_class_name>sys_atf_test</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 18:50:16</sys_created_on>
+        <sys_id>6d9197784714d3102c35dbe4116d4384</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>EL demo - lifecycle read-only smoke (no deletes)</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_atf_test_6d9197784714d3102c35dbe4116d4384</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 18:50:16</sys_updated_on>
+        <test_origin>manual</test_origin>
+    </sys_atf_test>
+    <sys_variable_value action="delete_multiple" query="document_key=6d9197784714d3102c35dbe4116d4384"/>
+</record_update>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_auth_profile_basic">
+    <sys_auth_profile_basic action="INSERT_OR_UPDATE">
+        <name>GitHub theansh99999 PAT</name>
+        <password>﷞﷟﷒be2cad86477013102c35dbe4116d43ff﷬﷔1﷬﷭8eQ9ZKlktyJ7t2wNpVIyjQ==8IlnQQ53LajQ7IGWj-ghuZHBC0nY6C9H8HmWt9n_e7H2xpW89xaKTIKTOTtq2jFDt_OVmoUgLkNa85JEHBjrJD-l8uPJGt9-ms_7kOH-2WsRk2mnBnkXEBxa5y-PZPrFQ2oYuykOOKnifiG__Q==﷮﷯</password>
+        <sys_class_name>sys_auth_profile_basic</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-28 05:10:59</sys_created_on>
+        <sys_id>ab1ca586477013102c35dbe4116d43ee</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>GitHub theansh99999 PAT</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_auth_profile_basic_ab1ca586477013102c35dbe4116d43ee</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-28 05:10:59</sys_updated_on>
+        <username>theansh99999</username>
+    </sys_auth_profile_basic>
+</record_update>

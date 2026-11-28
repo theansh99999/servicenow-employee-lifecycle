@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl/>
+        <http_method>POST</http_method>
+        <name>Record external test result</name>
+        <operation_script><![CDATA[(function process(request, response) {
+    // Result callback for the OPTIONAL external test system. The built-in mock never calls this.
+    // Requires an authenticated caller whose role passes the test_result guard BR
+    // (least-privilege role x_1925675_employ_0.test_integration; hr/admin also pass the guard). Anonymous calls are rejected by the platform.
+    var body = request.body.data || {};
+    var res = new ElTestIntegration().recordExternalResult(body.token, body.score, body.status);
+    if (res == "ok") { response.setStatus(200); return { recorded: true }; }
+    if (res == "disabled") { response.setStatus(403); return { error: "external test integration is disabled (mock mode default)" }; }
+    if (res == "not_found") { response.setStatus(404); return { error: "unknown token" }; }
+    if (res == "not_pending") { response.setStatus(409); return { error: "test already completed - result not changed" }; }
+    response.setStatus(400);
+    return { error: "invalid payload: need token, score 0-100, status passed|failed" };
+})(request, response);
+]]></operation_script>
+        <operation_uri>/api/x_1925675_employ_0/el_test_result/result</operation_uri>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/result</relative_path>
+        <request_example/>
+        <requires_acl_authorization>false</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description/>
+        <support_trailing_slash>false</support_trailing_slash>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-10-30 18:33:32</sys_created_on>
+        <sys_id>1ccd873c47d0d3102c35dbe4116d4395</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>Record external test result</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ws_operation_1ccd873c47d0d3102c35dbe4116d4395</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-10-30 20:27:40</sys_updated_on>
+        <web_service_definition display_value="EL Test Result Callback">1aadc7704714d3102c35dbe4116d43b2</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>
