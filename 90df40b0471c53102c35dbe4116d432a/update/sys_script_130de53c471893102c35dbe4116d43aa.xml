@@ -32,7 +32,7 @@
  var raw='';try{raw=''+gs.getSession().getClientData('el_p5_write');gs.getSession().putClientData('el_p5_write','');}catch(e){}
  var p;try{p=JSON.parse(raw);}catch(e){}
  var op=current.operation(),id=op=='insert'?'new':''+current.sys_id;
- function deny(){gs.addErrorMessage('EL demo: use the authorized onboarding action.');current.setAbortAction(true);}
+ function deny(){gs.addErrorMessage('Use the authorized onboarding action.');current.setAbortAction(true);}
  if(!p||p.user!=''+gs.getUserID()||p.table!=current.getTableName()||p.op!=op||p.id!=id||op=='delete'){deny();return;}
  var isHR=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr'),isIT=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
  if(!isHR&&!isIT){deny();return;}
@@ -42,7 +42,7 @@
  if(current.getTableName()=='x_1925675_employ_0_onboarding_task'){
   if(op=='insert'&&!isHR){deny();return;}
   if(op=='update'&&((previous.getValue('u_team')=='HR'&&!isHR)||(previous.getValue('u_team')=='IT'&&!isIT)||previous.getValue('u_status')!='pending'||current.getValue('u_status')!='complete')){deny();return;}
- }else if(!isIT||op!='insert'||!/^DEMO-[A-Z0-9-]{4,60}$/.test(current.getValue('u_serial_number'))){deny();return;}
+ }else if(!isIT||op!='insert'||!/^[A-Z0-9][A-Z0-9-]{3,59}$/.test(current.getValue('u_serial_number'))){deny();return;}
 })(current,previous);
 ]]></script>
         <sys_class_name>sys_script</sys_class_name>
@@ -51,7 +51,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>130de53c471893102c35dbe4116d43aa</sys_id>
-        <sys_mod_count>2</sys_mod_count>
+        <sys_mod_count>12</sys_mod_count>
         <sys_name>EL - Isolated onboarding_task guard</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -59,7 +59,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_130de53c471893102c35dbe4116d43aa</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 11:46:22</sys_updated_on>
+        <sys_updated_on>2026-12-03 03:25:16</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

@@ -28,7 +28,7 @@
         <rest_variables/>
         <role_conditions/>
         <script><![CDATA[(function executeRule(current, previous) {
-    function deny(msg){gs.addErrorMessage('EL demo: '+msg);current.setAbortAction(true);}
+    function deny(msg){gs.addErrorMessage(msg);current.setAbortAction(true);}
     var hr=gs.getUser().hasRole('x_1925675_employ_0.hr')||gs.getUser().hasRole('admin');
     var mgr=gs.getUser().hasRole('x_1925675_employ_0.hr_manager');
     var ns=''+current.u_status, ps=previous?(''+previous.u_status):'';
@@ -75,7 +75,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>9fb365b847d493102c35dbe4116d436e</sys_id>
-        <sys_mod_count>4</sys_mod_count>
+        <sys_mod_count>5</sys_mod_count>
         <sys_name>EL offer guard (demo)</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -83,7 +83,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_9fb365b847d493102c35dbe4116d436e</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-16 17:24:55</sys_updated_on>
+        <sys_updated_on>2026-12-02 17:59:12</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

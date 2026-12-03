@@ -51,11 +51,11 @@
         var extRow = ("" + current.u_token).indexOf("ext-") == 0;
         var modeOn = ("" + gs.getProperty("x_1925675_employ_0.test.mode", "mock")) == "rest" && ("" + gs.getProperty("x_1925675_employ_0.test.endpoint_url", "")).indexOf("https://") == 0;
         if (current.operation() == "update" && onlyResultFields && toResult && wasSent && scoreOk && extRow && modeOn) { return; }
-        gs.addErrorMessage("EL demo: the integration role may only record results on pending tests.");
+        gs.addErrorMessage("The integration role may only record results on pending tests.");
         current.setAbortAction(true); return;
     }
     if (current.operation() == "insert") {
-        gs.addErrorMessage("EL demo: only HR can create test records.");
+        gs.addErrorMessage("Only HR can create test records.");
         current.setAbortAction(true); return;
     }
     var a = new GlideRecord("x_1925675_employ_0_application");
@@ -78,7 +78,7 @@
         !current.u_completed_at.changes() && !current.u_completion_nonce.changes();
     var prevSent = ("" + previous.u_status) == "sent";
     if (!own || !answersOnly || !prevSent) {
-        gs.addErrorMessage("EL demo: you can only submit answers to your own pending test.");
+        gs.addErrorMessage("You can only submit answers to your own pending test.");
         current.setAbortAction(true); return;
     }
     var ad = new ElTestAdapter();
@@ -95,7 +95,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>fb70b074475093102c35dbe4116d430c</sys_id>
-        <sys_mod_count>9</sys_mod_count>
+        <sys_mod_count>10</sys_mod_count>
         <sys_name>EL - Test result guard</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -103,7 +103,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_fb70b074475093102c35dbe4116d430c</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-16 13:02:34</sys_updated_on>
+        <sys_updated_on>2026-12-02 17:55:56</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

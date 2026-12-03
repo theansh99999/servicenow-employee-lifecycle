@@ -98,8 +98,9 @@
                 }
             }
         } else {
+            if(!ctx.token){var pg=new GlideRecord("x_1925675_employ_0_test_result");pg.addQuery("u_status","sent");pg.orderByDesc("sys_created_on");pg.query();while(pg.next()){var ptt=findTest(""+pg.u_token);if(ptt &amp;&amp; elTestOwnerId(ptt)==(""+gs.getUserID())){ctx.token=""+pg.u_token;break;}}}
             var t3 = ctx.token ? findTest(ctx.token) : null;
-            if (!ctx.token || !t3) { ctx.msg = "Test not found. Use the exact link sent by HR."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
+            if (!ctx.token || !t3) { ctx.msg = ctx.token ? "This assessment link is not valid. Open your assessment from the Next step box on My applications." : "You have no pending assessment right now. Check My applications for updates."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
             else if (elTestOwnerId(t3) != ("" + gs.getUserID())) { ctx.msg = "This test does not belong to you."; ctx.bg = "#f4e6e6"; ctx.state = "done"; }
             else if (("" + t3.u_status) != "sent") { ctx.msg = "This test was already completed."; ctx.state = "done"; }
             else { ctx.state = "form"; for (var qi = 0; qi &lt; 5; qi++) { ctx["q" + qi] = ad.questionAt(qi); } }
@@ -111,7 +112,7 @@
 <head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Skills assessment</title><g:no_escape>${jvar_ui.css}</g:no_escape></head>
 <body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main>
 <h2>Skills assessment</h2>
-<p><em>This built-in assessment is not connected to an external proctoring service. Submit your answers once, then check My applications for your result.</em></p>
+<p><em>Answer all five questions and submit once. Your result will appear on My applications.</em></p>
 <j:if test="${jvar_ctx.err != ''}">
   <p style="padding:8px;border:1px solid #888;background:#f4e6e6;">Page error: ${jvar_ctx.err}</p>
 </j:if>
@@ -141,13 +142,13 @@
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 07:06:57</sys_created_on>
         <sys_id>b290b074475093102c35dbe4116d4373</sys_id>
-        <sys_mod_count>15</sys_mod_count>
+        <sys_mod_count>17</sys_mod_count>
         <sys_name>el_test</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_b290b074475093102c35dbe4116d4373</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-16 17:14:50</sys_updated_on>
+        <sys_updated_on>2026-12-03 03:49:04</sys_updated_on>
     </sys_ui_page>
 </record_update>

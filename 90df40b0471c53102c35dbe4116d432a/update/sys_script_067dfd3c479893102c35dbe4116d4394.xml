@@ -35,9 +35,9 @@
  var type=(isOnboarding?'o':'e')+(created?'c_':'d_')+current.getUniqueValue();
  var prior=new GlideRecord('x_1925675_employ_0_notification_log');prior.addQuery('u_type',type);prior.query();if(prior.hasNext())return;
  var team=current.getValue('u_team'),recipient=team=='HR'?'el.hr@example.invalid':'el.it@example.invalid';
- var n=new GlideRecord('x_1925675_employ_0_notification_log');n.initialize();n.u_application=current.getValue('u_application');n.u_type=type;n.u_task_event_key=type;n.u_recipient=recipient;n.u_subject='Demo '+(isOnboarding?'onboarding':'exit')+' task '+(created?'assigned':'completed');
+ var n=new GlideRecord('x_1925675_employ_0_notification_log');n.initialize();n.u_application=current.getValue('u_application');n.u_type=type;n.u_task_event_key=type;n.u_recipient=recipient;n.u_subject=(isOnboarding?'Onboarding':'Exit')+' task '+(created?'assigned':'completed');
  n.u_body='Synthetic log only. Task '+current.getUniqueValue()+' | Team '+team+' | '+(created?'pending':'complete')+'. Review the role-gated '+(isOnboarding?'onboarding':'exit')+' page. No real message sent, account changed or device moved.';
- var saved=n.insert();if(!saved)gs.error('EL demo task log failed for '+current.getUniqueValue());
+ var saved=n.insert();if(!saved)gs.error('EL task log failed for '+current.getUniqueValue());
 })(current,previous);
 ]]></script>
         <sys_class_name>sys_script</sys_class_name>
@@ -46,7 +46,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>067dfd3c479893102c35dbe4116d4394</sys_id>
-        <sys_mod_count>1</sys_mod_count>
+        <sys_mod_count>2</sys_mod_count>
         <sys_name>EL Onboarding simulated task log</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -54,7 +54,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_067dfd3c479893102c35dbe4116d4394</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 12:55:08</sys_updated_on>
+        <sys_updated_on>2026-12-02 17:59:45</sys_updated_on>
         <template/>
         <when>after</when>
     </sys_script>

@@ -10,7 +10,7 @@
 <g:evaluate var="jvar_ctx" object="true">
     // EL demo candidate status page (Phase 4): own applications plus own offers with accept/decline.
     // Demo-only: synthetic data; notifications are simulated log records, nothing is emailed.
-    var ctx = { msg: "", err: "", bg: "#e6f4e6", isHr: false, ctoken: "", rows: "", count: 0, orows: "", ocount: 0 };
+    var ctx = { msg: "", err: "", bg: "#e6f4e6", isHr: false, all: 0, total: 0, filtered: false, kpis: "", chips: "", sopts: "", qv: "", fv: "all", list: "", pager: "", countText: "", resetHref: "",  ctoken: "", rows: "", count: 0, orows: "", ocount: 0 };
     try {
         var guestView = gs.getUserName() == "guest";
         var guestId = "" + gs.getSession().getClientData("el_guest_candidate");
@@ -18,7 +18,7 @@
         var sessionCandidate = new GlideRecord("x_1925675_employ_0_candidate");
         var sessionOwned = /^[a-f0-9]{32}$/.test(guestId) &amp;&amp; sessionCandidate.get(guestId) &amp;&amp; !sessionCandidate.getValue("u_user");
         guestView = guestView || sessionOwned;
-        ctx.isHr = !guestView &amp;&amp; (gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin"));
+        ctx.isHr = !guestView &amp;&amp; (gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin")); ctx.isStaff = !guestView &amp;&amp; (gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("x_1925675_employ_0.it") || gs.getUser().hasRole("admin"));
         // Fixed demo recipient for offer responses: cross-scope fencing (NPE) blocks sys_user reads from this scope.
         var EL_HR_EMAIL = "el.hr@example.invalid";
         var action = "" + (RP.getParameterValue("sysparm_action") || "");
@@ -115,156 +115,374 @@
                 }
             }
         }
-        // Read model (ACL-secure): own applications, then one offer card per application with an offer.
-        var ux=new ElExperience();var esc=function(v){return ux.esc(v);};
-        // Guest status is limited to the candidate stored in this server session.
-        // No candidate identifier from a URL or submitted form can widen this query.
-        var ga = guestView ? new GlideRecord("x_1925675_employ_0_application") : new GlideRecordSecure("x_1925675_employ_0_application");
-        if (guestView) { ga.addQuery("u_candidate", /^[a-f0-9]{32}$/.test(guestId) ? guestId : "00000000000000000000000000000000"); }
-        ga.orderBy("sys_created_on");
+        // Read model: server-side filtered, searched, sorted and paginated (10 per page).
+        var ux = new ElExperience();
+        var esc = function(v) { return ux.esc(v); };
+        var P = "x_1925675_employ_0_";
+        var PAGE = 10;
+        var ZERO = "00000000000000000000000000000000";
+        var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        function fd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec("" + s); return m ? (m[3] + " " + MON[parseInt(m[2], 10) - 1] + " " + m[1]) : ""; }
+        function fdt(s) { var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec("" + s); return m ? (fd(s) + ", " + m[4] + ":" + m[5] + " UTC") : fd(s); }
+        var staffView = !!(ctx.isHr || ctx.isStaff);
+        var showFix = ctx.isHr &amp;&amp; (RP.getParameterValue("show_fixtures") == "1");
+        var FLT = ["all", "active", "assessment", "interview", "offers", "closed"];
+        var SRT = ["recent", "new", "old", "title"];
+        var qf = "" + (RP.getParameterValue("f") || "all"); if (FLT.indexOf(qf) &lt; 0) { qf = "all"; }
+        var qs = "" + (RP.getParameterValue("s") || "recent"); if (SRT.indexOf(qs) &lt; 0) { qs = "recent"; }
+        var qq = ("" + (RP.getParameterValue("q") || "")).replace(/^\s+|\s+$/g, "").substring(0, 60);
+        var pg = parseInt("" + (RP.getParameterValue("pg") || "1"), 10); if (isNaN(pg) || pg &lt; 1) { pg = 1; }
+        var ACTIVE = "applied,test,interview,offer";
+        function own(gr, pfx) {
+            // Ownership is always derived from the session, never from a URL value.
+            if (guestView) { gr.addQuery(pfx + "u_candidate", /^[a-f0-9]{32}$/.test(guestId) ? guestId : ZERO); }
+            else if (!staffView) { gr.addQuery(pfx + "u_candidate.u_user", gs.getUserID()); }
+        }
+        function noFixtures(gr) {
+            if (showFix) { return; }
+            // NOT LIKE is ignored on this PDI's GlideRecord, so fixtures are excluded by resolved ids.
+            var fn = ["Demo Candidate", "Admin Session Assessment", "QA Upload Recovery", "Guest Applicant 20261116"];
+            var cr = new GlideRecord(P + "candidate");
+            var qc = null;
+            for (var a1 = 0; a1 &lt; fn.length; a1++) { if (!qc) { qc = cr.addQuery("u_name", "CONTAINS", fn[a1]); } else { qc.addOrCondition("u_name", "CONTAINS", fn[a1]); } }
+            cr.query();
+            var ids = [];
+            while (cr.next()) { ids.push("" + cr.getUniqueValue()); }
+            if (ids.length > 0) { gr.addQuery("u_candidate", "NOT IN", ids.join(",")); }
+            var fm = ["fixture", "regression", "diagnostic", "probe"];
+            for (var a2 = 0; a2 &lt; fm.length; a2++) { gr.addQuery("u_status_detail", "DOES NOT CONTAIN", fm[a2]); }
+        }
+        function stageFilter(gr, f) {
+            if (f == "active") { gr.addQuery("u_stage", "IN", ACTIVE); }
+            else if (f == "assessment") { gr.addQuery("u_stage", "test"); }
+            else if (f == "interview") { gr.addQuery("u_stage", "interview"); }
+            else if (f == "offers") { gr.addQuery("u_stage", "offer"); }
+            else if (f == "closed") { gr.addQuery("u_stage", "NOT IN", ACTIVE); }
+        }
+        function searchFilter(gr, q) {
+            if (!q) { return; }
+            var c1 = gr.addQuery("u_job.u_title", "CONTAINS", q);
+            c1.addOrCondition("u_job.u_department", "CONTAINS", q);
+            c1.addOrCondition("u_job.u_location", "CONTAINS", q);
+            if (/^[A-Fa-f0-9]{4,32}$/.test(q)) { c1.addOrCondition("sys_id", "STARTSWITH", q.toLowerCase()); }
+        }
+        function cnt(f, q) {
+            var ag = new GlideAggregate(P + "application");
+            own(ag, ""); noFixtures(ag); stageFilter(ag, f); searchFilter(ag, q);
+            ag.addAggregate("COUNT"); ag.query();
+            return ag.next() ? parseInt(ag.getAggregate("COUNT"), 10) : 0;
+        }
+        function pendingOffers() {
+            var og = new GlideAggregate(P + "offer");
+            og.addQuery("u_status", "sent");
+            if (guestView) { og.addQuery("u_application.u_candidate", /^[a-f0-9]{32}$/.test(guestId) ? guestId : ZERO); }
+            else if (!staffView) { og.addQuery("u_application.u_candidate.u_user", gs.getUserID()); }
+            og.addAggregate("COUNT"); og.query();
+            return og.next() ? parseInt(og.getAggregate("COUNT"), 10) : 0;
+        }
+        var kAll = cnt("all", ""), kActive = cnt("active", ""), kTest = cnt("assessment", ""), kInt = cnt("interview", ""), kOffStage = cnt("offers", ""), kPend = pendingOffers();
+        var kClosed = kAll - kActive;
+        var chipCount = { all: kAll, active: kActive, assessment: kTest, interview: kInt, offers: kOffStage, closed: kClosed };
+        function href(o) {
+            var v = { q: qq, f: qf, s: qs, pg: pg };
+            for (var k in o) { v[k] = o[k]; }
+            var parts = [];
+            if (v.q) { parts.push("q=" + encodeURIComponent(v.q)); }
+            if (v.f != "all") { parts.push("f=" + v.f); }
+            if (v.s != "recent") { parts.push("s=" + v.s); }
+            if (v.pg > 1) { parts.push("pg=" + v.pg); }
+            if (showFix) { parts.push("show_fixtures=1"); }
+            return "x_1925675_employ_0_el_status.do" + (parts.length ? "?" + parts.join("&amp;amp;") : "");
+        }
+        // KPI strip (each card applies a filter)
+        ctx.kpis = '&lt;div class="ap-kpis">'
+            + '&lt;a class="ap-kpi" href="' + href({ f: "active", pg: 1 }) + '">&lt;strong>' + kActive + '&lt;/strong>&lt;span>Active Applications&lt;/span>&lt;/a>'
+            + '&lt;a class="ap-kpi" href="' + href({ f: "assessment", pg: 1 }) + '">&lt;strong>' + kTest + '&lt;/strong>&lt;span>In Assessment&lt;/span>&lt;/a>'
+            + '&lt;a class="ap-kpi" href="' + href({ f: "interview", pg: 1 }) + '">&lt;strong>' + kInt + '&lt;/strong>&lt;span>Interviews&lt;/span>&lt;/a>'
+            + '&lt;a class="ap-kpi' + (kPend > 0 ? ' ap-kpi-hot' : '') + '" href="' + href({ f: "offers", pg: 1 }) + '">&lt;strong>' + kPend + '&lt;/strong>&lt;span>Pending Offers&lt;/span>&lt;/a>'
+            + '&lt;/div>';
+        var FLAB = { all: "All", active: "Active", assessment: "Assessment", interview: "Interview", offers: "Offers", closed: "Past Applications" };
+        var chips = '&lt;div class="ap-chips" role="tablist" aria-label="Filter applications">';
+        for (var fi = 0; fi &lt; FLT.length; fi++) {
+            chips += '&lt;a class="ap-chip' + (FLT[fi] == qf ? ' on' : '') + '" href="' + href({ f: FLT[fi], pg: 1 }) + '">' + FLAB[FLT[fi]] + ' &lt;b>' + chipCount[FLT[fi]] + '&lt;/b>&lt;/a>';
+        }
+        ctx.chips = chips + '&lt;/div>';
+        var SLAB = { recent: "Recently updated", "new": "Applied date: newest", old: "Applied date: oldest", title: "Job title: A to Z" };
+        var sopts = "";
+        for (var si = 0; si &lt; SRT.length; si++) { sopts += '&lt;option value="' + SRT[si] + '"' + (SRT[si] == qs ? ' selected="selected"' : '') + '>' + SLAB[SRT[si]] + '&lt;/option>'; }
+        ctx.sopts = sopts;
+        ctx.qv = esc(qq);
+        ctx.fv = qf;
+        ctx.filtered = (qq != "" || qf != "all" || qs != "recent");
+        ctx.resetHref = href({ q: "", f: "all", s: "recent", pg: 1 });
+        var total = cnt(qf, qq);
+        var pages = Math.max(1, Math.ceil(total / PAGE));
+        if (pg > pages) { pg = pages; }
+        var ga = new GlideRecord(P + "application");
+        own(ga, ""); noFixtures(ga); stageFilter(ga, qf); searchFilter(ga, qq);
+        if (qs == "new") { ga.orderByDesc("sys_created_on"); }
+        else if (qs == "old") { ga.orderBy("sys_created_on"); }
+        else if (qs == "title") { ga.orderBy("u_job.u_title"); ga.orderByDesc("sys_updated_on"); }
+        else { ga.orderByDesc("sys_updated_on"); }
+        ga.chooseWindow((pg - 1) * PAGE, pg * PAGE);
         ga.query();
-        var guestAppIds = [];
-        var rows = "";
-        var n = 0;
-        var showFix = (RP.getParameterValue("show_fixtures") == "1");
-        var hidFix = 0;
-        var isFixRow = function(sd2) {
-            sd2 = ("" + sd2).toLowerCase();
-            return sd2.indexOf("probe") >= 0 || sd2.indexOf("fixture") >= 0 || sd2.indexOf("diagnostic") >= 0;
+        var STG = {
+            applied: { l: "Applied", c: "el-st-applied", n: 0 }, test: { l: "Assessment", c: "el-st-test", n: 1 },
+            interview: { l: "Interview", c: "el-st-interview", n: 2 }, offer: { l: "Offer", c: "el-st-offer", n: 3 },
+            joined: { l: "Joined", c: "el-st-joined", n: 4 }, rejected: { l: "Not selected", c: "el-st-rejected", n: -1 },
+            offboarding: { l: "Offboarding", c: "el-wait", n: 4 }, offboarded: { l: "Offboarded", c: "el-ok", n: 4 }
         };
+        var STEPS = ["Applied", "Assessment", "Interview", "Offer", "Joining"];
+        var nowUtc = "" + new GlideDateTime().getValue();
+        var list = "";
+        var shown = 0;
         while (ga.next()) {
-
-
-            if (guestView) { guestAppIds.push("" + ga.sys_id); }
-            var assessmentLink = "";
-            if (guestView) {
-                var gt = new GlideRecord("x_1925675_employ_0_test_result");
-                gt.addQuery("u_application", "" + ga.sys_id); gt.orderByDesc("sys_created_on"); gt.setLimit(1); gt.query();
-                if (gt.next() &amp;&amp; ("" + gt.u_status) == "sent" &amp;&amp; /^[A-Za-z0-9]{32}$/.test("" + gt.u_token)) {
-                    assessmentLink = ' &lt;a href="x_1925675_employ_0_el_test.do?sysparm_token=' + ("" + gt.u_token) + '"&gt;Take assessment&lt;/a&gt;';
+            shown++;
+            var aid = "" + ga.getUniqueValue();
+            var stage = "" + ga.getValue("u_stage");
+            var sm = STG[stage] || { l: "" + ga.getDisplayValue("u_stage"), c: "", n: -1 };
+            var jr = new GlideRecord(P + "job");
+            var jtitle = "Role", jdept = "", jloc = "";
+            if (jr.get("" + ga.getValue("u_job"))) { jtitle = "" + jr.getDisplayValue("u_title"); jdept = "" + jr.getValue("u_department"); jloc = "" + jr.getValue("u_location"); }
+            var cname = "";
+            if (staffView) { var cr = new GlideRecord(P + "candidate"); if (cr.get("" + ga.getValue("u_candidate"))) { cname = "" + cr.getDisplayValue("u_name"); } }
+            // latest assessment
+            var tr = new GlideRecord(P + "test_result");
+            tr.addQuery("u_application", aid); tr.orderByDesc("sys_created_on"); tr.setLimit(1); tr.query();
+            var hasTest = tr.next();
+            var tState = hasTest ? ("" + tr.getValue("u_status")) : "";
+            var tLink = "";
+            if (hasTest &amp;&amp; tState == "sent" &amp;&amp; !staffView &amp;&amp; /^[A-Za-z0-9]{32}$/.test("" + tr.getValue("u_token"))) { tLink = "x_1925675_employ_0_el_test.do?sysparm_token=" + tr.getValue("u_token"); }
+            // latest interview (date and outcome only; feedback stays internal)
+            var iv = new GlideRecord(P + "interview");
+            iv.addQuery("u_application", aid); iv.orderByDesc("u_scheduled_at"); iv.setLimit(1); iv.query();
+            var hasIv = iv.next();
+            var ivAt = hasIv ? ("" + iv.getValue("u_scheduled_at")) : "";
+            // latest offer
+            var off = elLatestOffer(aid);
+            var oStatus = off ? ("" + off.getValue("u_status")) : "";
+            var offerVisible = off &amp;&amp; (staffView || ["sent", "accepted", "declined", "joined"].indexOf(oStatus) >= 0);
+            // next step
+            var nt = "", cta = "", ntone = "", nl = "Your next step";
+            if (stage == "applied") { nt = "Your application is in review. No action needed."; }
+            else if (stage == "test") {
+                if (tLink) { nt = "Your assessment is ready. Start it when you are ready. You can submit it once."; cta = '&lt;a class="ap-cta" href="' + esc(tLink) + '">Start assessment&lt;/a>'; ntone = "act"; }
+                else if (tState == "passed" || tState == "failed") { nt = "Your assessment is complete. HR will review the next step."; }
+                else { nt = "Your assessment invitation is being prepared. Check back shortly."; }
+            }
+            else if (stage == "interview") {
+                if (ivAt &amp;&amp; ivAt >= nowUtc) { nt = "Your interview is scheduled for " + fdt(ivAt) + "."; ntone = "act"; }
+                else if (ivAt) { nt = "Your interview is complete. HR will share the outcome here."; }
+                else { nt = "Your interview is being coordinated. This page updates when it is scheduled."; }
+            }
+            else if (stage == "offer") {
+                if (!offerVisible || oStatus == "draft" || oStatus == "approved") { nt = "Your offer is being prepared. No action needed yet."; }
+                else if (oStatus == "sent") { nt = "Your offer is ready. Review it and respond."; cta = '&lt;a class="ap-cta" href="#offer-' + aid.substring(0, 8) + '">Review &amp;amp; respond&lt;/a>'; ntone = "act"; }
+                else if (oStatus == "accepted") { nt = off.getValue("u_joining_date") ? ("Offer accepted. Planned start: " + fd(off.getValue("u_joining_date")) + ". Actual joining is not confirmed yet.") : "Offer accepted. HR will confirm your planned start."; }
+                else if (oStatus == "declined") { nt = "You declined this offer."; }
+                else { nt = "Your offer is being prepared. No action needed yet."; }
+            }
+            else if (stage == "joined") { nt = "You\u2019ve joined the team. Welcome aboard!"; nl = "Application update"; }
+            else if (stage == "rejected") { nt = "This application is closed. You can explore other open roles."; }
+            else if (stage == "offboarding") { nt = "Offboarding is in progress."; }
+            else if (stage == "offboarded") { nt = "Your offboarding is complete."; }
+            else { nt = "We will update this page as your application progresses."; }
+            // activity (latest first, max 6)
+            var ev = [];
+            ev.push({ t: "" + ga.getValue("sys_created_on"), m: "Application submitted." });
+            if (hasTest) {
+                if (tr.getValue("u_sent_at")) { ev.push({ t: "" + tr.getValue("u_sent_at"), m: "Assessment invitation sent." }); }
+                if (tr.getValue("u_completed_at") &amp;&amp; (tState == "passed" || tState == "failed")) { ev.push({ t: "" + tr.getValue("u_completed_at"), m: "Assessment completed (" + tr.getValue("u_score") + "%)." }); }
+            }
+            if (hasIv &amp;&amp; ivAt) { ev.push({ t: ivAt, m: (ivAt >= nowUtc ? "Interview scheduled." : "Interview held.") }); }
+            if (offerVisible) {
+                var om = { sent: "Offer sent.", accepted: "Offer accepted.", declined: "Offer declined.", joined: "Joining confirmed." }[oStatus];
+                if (om) { ev.push({ t: "" + off.getValue("sys_updated_on"), m: om }); }
+            }
+            if (stage == "rejected") { ev.push({ t: "" + ga.getValue("sys_updated_on"), m: "Application closed." }); }
+            ev.sort(function(x, y) { return x.t &lt; y.t ? 1 : (x.t > y.t ? -1 : 0); });
+            var act = '&lt;ul class="ap-act">';
+            for (var ei = 0; ei &lt; ev.length &amp;&amp; ei &lt; 6; ei++) { act += '&lt;li>&lt;span>' + esc(fdt(ev[ei].t)) + '&lt;/span>' + esc(ev[ei].m) + '&lt;/li>'; }
+            act += '&lt;/ul>';
+            // offer block
+            var ob = "";
+            if (offerVisible &amp;&amp; ["sent", "accepted", "declined", "joined"].indexOf(oStatus) >= 0) {
+                var stl = { sent: "Awaiting your response", accepted: "Accepted", declined: "Declined", joined: "Joined" }[oStatus];
+                ob = '&lt;div class="ap-offer" id="offer-' + aid.substring(0, 8) + '">&lt;h4>Your offer&lt;/h4>&lt;p class="ap-offer-line">&lt;span class="el-badge el-st-offer">' + esc(stl) + '&lt;/span> Annual compensation: INR ' + esc("" + off.getDisplayValue("u_amount")) + (off.getValue("u_joining_date") ? ' &amp;#183; Joining ' + esc(fd(off.getValue("u_joining_date"))) : '') + '&lt;/p>';
+                if (oStatus == "sent" &amp;&amp; !staffView) {
+                    ob += '&lt;p class="el-hint">Review the amount before responding. HR schedules your start after you accept.&lt;/p>&lt;div class="ap-offer-forms">'
+                        + '&lt;form method="post" action="x_1925675_employ_0_el_status.do">'
+                        + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/>&lt;input type="hidden" name="sysparm_action" value="accept_offer"/>&lt;input type="hidden" name="app_id" value="' + esc(aid) + '"/>'
+                        + '&lt;label>Note for HR (optional)&lt;input type="text" name="note" maxlength="200" value=""/>&lt;/label>'
+                        + '&lt;label class="ap-check">&lt;input type="checkbox" name="confirmed" value="yes"/> I confirm I am accepting this offer.&lt;/label>'
+                        + '&lt;input type="submit" value="Accept offer"/>&lt;/form>'
+                        + '&lt;form method="post" action="x_1925675_employ_0_el_status.do">'
+                        + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/>&lt;input type="hidden" name="sysparm_action" value="decline_offer"/>&lt;input type="hidden" name="app_id" value="' + esc(aid) + '"/>'
+                        + '&lt;label>Note for HR (optional)&lt;input type="text" name="note" maxlength="200" value=""/>&lt;/label>'
+                        + '&lt;label class="ap-check">&lt;input type="checkbox" name="confirmed" value="yes"/> I confirm I am declining this offer.&lt;/label>'
+                        + '&lt;input type="submit" class="secondary" value="Decline offer"/>&lt;/form>&lt;/div>';
                 }
+                ob += '&lt;/div>';
             }
-            var cname = "(restricted)";
-            var c = new GlideRecordSecure("x_1925675_employ_0_candidate");
-            if (c.get("" + ga.u_candidate)) { cname = "" + c.getDisplayValue("u_name"); }
-            if(!showFix &amp;&amp; ux.fixture(ga.getValue("u_status_detail"),cname)){hidFix++;continue;}n++;
-            var jtitle = "(restricted)";
-            var j = guestView ? new GlideRecord("x_1925675_employ_0_job") : new GlideRecordSecure("x_1925675_employ_0_job");
-            if (j.get("" + ga.u_job)) { jtitle = "" + j.getDisplayValue("u_title"); }
-            var liveDetail = "" + ga.getDisplayValue("u_status_detail");
-            var latestAssessment=guestView?new GlideRecord("x_1925675_employ_0_test_result"):new GlideRecordSecure("x_1925675_employ_0_test_result");latestAssessment.addQuery("u_application",ga.getUniqueValue());latestAssessment.orderByDesc("sys_created_on");latestAssessment.setLimit(1);latestAssessment.query();var assessmentState=latestAssessment.next()?latestAssessment.getValue("u_status"):"";
-            if((""+ga.u_stage)=="test" &amp;&amp; (assessmentState=="passed" || assessmentState=="failed")){liveDetail="Assessment "+assessmentState+" ("+latestAssessment.getValue("u_score")+"%).";}
-            if((""+ga.u_stage)=="offboarding"){liveDetail="Offboarding in progress.";}
-            if((""+ga.u_stage)=="offboarded"){liveDetail="Offboarding complete. All returns recorded.";}
-            var stageOffer = elLatestOffer(""+ga.sys_id);
-            if (stageOffer &amp;&amp; (""+ga.u_stage)=="offer") { liveDetail = "Offer " + (""+stageOffer.u_status) + "."; }
-            var nextAction={applied:"Your application is in review. No action needed.",test:"Complete your assessment when a link is available.",interview:"Your interview is being coordinated. Review its status below.",offer:"Review your offer below and respond when ready.",joined:"Your start is confirmed. Welcome aboard.",rejected:"This application is closed. You can explore other open roles.",offboarding:"Offboarding is in progress.",offboarded:"Your offboarding is complete."}[""+ga.u_stage] || "We will update this page as your application progresses.";
-            if((""+ga.u_stage)=="test" &amp;&amp; (assessmentState=="passed" || assessmentState=="failed")){nextAction="Your assessment is complete. HR will review the next step.";}
-            if(stageOffer &amp;&amp; (""+stageOffer.u_status)=="accepted") {nextAction="Offer accepted. Wait for HR to confirm your planned start.";if(stageOffer.getValue("u_joining_date")){nextAction="Planned start: "+stageOffer.getValue("u_joining_date")+". Actual joining is not confirmed yet.";liveDetail="Joining scheduled";}}
-            var stageKey=""+ga.u_stage;
-            var stageCls={applied:'el-st-applied',test:'el-st-test',interview:'el-st-interview',offer:'el-st-offer',joined:'el-st-joined',rejected:'el-bad',offboarding:'el-wait',offboarded:'el-ok'}[stageKey]||'';
-            // Keep badge wording aligned with the tracker labels (Test -> Assessment)
-            var stageLbl={test:'Assessment',offboarding:'Offboarding',offboarded:'Offboarded'}[stageKey]||ga.getDisplayValue("u_stage");
-            ctx.cards=(ctx.cards || "")+'&lt;article class="card"&gt;&lt;p class="eyebrow"&gt;Application '+(""+ga.sys_id).substring(0,8)+'&lt;/p&gt;&lt;h2&gt;'+esc(jtitle)+'&lt;/h2&gt;&lt;p&gt;&lt;span class="el-badge '+stageCls+'"&gt;'+esc(stageLbl)+'&lt;/span&gt;&lt;/p&gt;'+(ctx.isHr?'&lt;p class="muted"&gt;'+esc(cname)+'&lt;/p&gt;':'')+ux.timeline(""+ga.u_stage)+'&lt;p&gt;'+esc(liveDetail)+'&lt;/p&gt;&lt;div class="notice"&gt;&lt;strong&gt;Next step&lt;/strong&gt;&lt;br/&gt;'+esc(nextAction)+assessmentLink+'&lt;/div&gt;&lt;dl class="detail-grid"&gt;&lt;dt class="muted"&gt;Applied&lt;/dt&gt;&lt;dd&gt;'+esc(ga.getValue("sys_created_on"))+' UTC&lt;/dd&gt;&lt;dt class="muted"&gt;Last updated&lt;/dt&gt;&lt;dd&gt;'+esc(ga.getValue("sys_updated_on"))+' UTC&lt;/dd&gt;&lt;/dl&gt;&lt;/article&gt;';
-            rows += "&lt;tr&gt;"
-                + (ctx.isHr ? "&lt;td&gt;" + esc(cname) + "&lt;/td&gt;" : "")
-                + "&lt;td&gt;" + esc(jtitle) + "&lt;/td&gt;"
-                + "&lt;td&gt;&lt;strong&gt;" + esc("" + ga.getDisplayValue("u_stage")) + "&lt;/strong&gt;&lt;/td&gt;"
-                + "&lt;td&gt;" + esc(liveDetail) + assessmentLink + "&lt;/td&gt;"
-                + "&lt;td&gt;" + esc("" + ga.getDisplayValue("u_joining_date")) + "&lt;/td&gt;"
-                + "&lt;/tr&gt;";
+            var dn = (stage == "joined" || stage == "offboarded") ? STEPS.length : sm.n;
+            var steps = '&lt;ol class="ap-steps" aria-label="Application progress">';
+            for (var pi = 0; pi &lt; STEPS.length; pi++) { steps += '&lt;li class="' + (pi &lt; dn ? 'done' : (pi == dn ? 'cur' : '')) + '">' + STEPS[pi] + '&lt;/li>'; }
+            steps += '&lt;/ol>';
+            var meta = [];
+            if (jdept) { meta.push(esc(jdept)); }
+            if (jloc) { meta.push(esc(jloc)); }
+            meta.push("Application " + esc(aid.substring(0, 8).toUpperCase()));
+            var closedCls = ["rejected", "offboarded"].indexOf(stage) >= 0 ? " ap-closed" : "";
+            var open = (oStatus == "sent" &amp;&amp; stage == "offer" &amp;&amp; !staffView) ? " open=\"open\"" : "";
+            list += '&lt;article class="ap-card' + closedCls + (ntone == "act" ? ' ap-hot' : '') + '">'
+                + '&lt;div class="ap-top">&lt;div>&lt;h3>' + esc(jtitle) + '&lt;/h3>&lt;p class="ap-meta">' + meta.join(' &amp;#183; ') + '&lt;/p>' + (cname ? '&lt;p class="ap-meta">Candidate: ' + esc(cname) + '&lt;/p>' : '') + '&lt;/div>&lt;span class="el-badge ' + sm.c + '">' + esc(sm.l) + '&lt;/span>&lt;/div>'
+                + (sm.n >= 0 ? steps : '')
+                + '&lt;div class="ap-next' + (ntone == "act" ? ' act' : '') + '">&lt;div>&lt;span class="ap-next-l">' + nl + '&lt;/span>&lt;p>' + esc(nt) + '&lt;/p>&lt;/div>' + cta + '&lt;/div>'
+                + '&lt;div class="ap-foot">&lt;p class="ap-dates">Applied ' + esc(fd(ga.getValue("sys_created_on"))) + ' &amp;#183; Updated ' + esc(fd(ga.getValue("sys_updated_on"))) + '&lt;/p>'
+                + '&lt;details class="ap-more"' + open + '>&lt;summary>&lt;span class="ap-more-o">View details &amp;#8594;&lt;/span>&lt;span class="ap-more-c">Hide details&lt;/span>&lt;/summary>' + ob + '&lt;h4>Application activity&lt;/h4>' + act + '&lt;/details>&lt;/div>'
+                + '&lt;/article>';
         }
-        ctx.rows = rows;
-        ctx.count = n;
-        ctx.fixnote = showFix
-            ? 'Diagnostic fixture rows are included. &lt;a href="x_1925675_employ_0_el_status.do"&gt;Hide diagnostic rows&lt;/a&gt;'
-            : (hidFix &gt; 0 ? hidFix + ' diagnostic fixture row(s) hidden (data untouched).&amp;#160;&lt;a href="x_1925675_employ_0_el_status.do?show_fixtures=1"&gt;Show all ' + (n + hidFix) + '&lt;/a&gt;' : '');
-        // Offers visible to this user via ACLs (candidate: own rows incl. own amount; HR: all).
-        var go = guestView ? new GlideRecord("x_1925675_employ_0_offer") : new GlideRecordSecure("x_1925675_employ_0_offer");
-        if (guestView) { go.addQuery("u_application", "IN", guestAppIds.length ? guestAppIds.join(",") : "00000000000000000000000000000000"); }
-        go.orderBy("sys_created_on");
-        go.query();
-        var orows = "";
-        var oc = 0;
-        while (go.next()) {
-            if (!ctx.isHr &amp;&amp; ["sent","accepted","declined","joined"].indexOf(""+go.u_status) &lt; 0) { continue; }
-
-            var oa = guestView ? new GlideRecord("x_1925675_employ_0_application") : new GlideRecordSecure("x_1925675_employ_0_application");
-            var ojtitle = "(restricted)";
-            var oaid = "" + go.u_application;
-            if (oa.get(oaid)) {
-                var oj = guestView ? new GlideRecord("x_1925675_employ_0_job") : new GlideRecordSecure("x_1925675_employ_0_job");
-                if (oj.get("" + oa.u_job)) { ojtitle = "" + oj.getDisplayValue("u_title"); }
-            }
-            var ofc=new GlideRecordSecure("x_1925675_employ_0_candidate");var ofn=ofc.get(oa.getValue("u_candidate"))?ofc.getValue("u_name"):"";
-            if(!showFix &amp;&amp; ux.fixture(oa.getValue("u_status_detail"),ofn)){continue;}oc++;
-            var os = "" + go.u_status;
-            var odisp = esc(os) + " | INR per year: " + esc("" + go.getDisplayValue("u_amount"));
-            if (os == "joined") { odisp += " | joining " + esc("" + go.getDisplayValue("u_joining_date")); }
-            var oacts = "";
-            if (os == "sent" &amp;&amp; !ctx.isHr) {
-                oacts += '&lt;form method="post" action="x_1925675_employ_0_el_status.do" style="margin:0 0 4px 0;"&gt;'
-                    + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/&gt;'
-                    + '&lt;input type="hidden" name="sysparm_action" value="accept_offer"/&gt;'
-                    + '&lt;input type="hidden" name="app_id" value="' + esc(oaid) + '"/&gt;'
-                    + 'Note (optional): &lt;input type="text" name="note" size="14" value=""/&gt;'
-                    + '&lt;label&gt;&lt;input type="checkbox" name="confirmed" value="yes"/&gt; I confirm acceptance.&lt;/label&gt;'
-                    + '&lt;input type="submit" value="Accept offer"/&gt;&lt;/form&gt;'
-                    + '&lt;form method="post" action="x_1925675_employ_0_el_status.do" style="margin:0 0 4px 0;"&gt;'
-                    + '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/&gt;'
-                    + '&lt;input type="hidden" name="sysparm_action" value="decline_offer"/&gt;'
-                    + '&lt;input type="hidden" name="app_id" value="' + esc(oaid) + '"/&gt;'
-                    + 'Note (optional): &lt;input type="text" name="note" size="14" value=""/&gt;'
-                    + '&lt;label&gt;&lt;input type="checkbox" name="confirmed" value="yes"/&gt; I confirm decline.&lt;/label&gt;'
-                    + '&lt;input type="submit" value="Decline offer"/&gt;&lt;/form&gt;';
-            }
-            orows += "&lt;tr&gt;&lt;td&gt;" + esc(ojtitle) + "&lt;/td&gt;&lt;td&gt;" + odisp + "&lt;/td&gt;&lt;td&gt;" + oacts + "&lt;/td&gt;&lt;/tr&gt;";
+        ctx.list = list;
+        ctx.total = total;
+        ctx.all = kAll;
+        var from = total ? ((pg - 1) * PAGE + 1) : 0, to = Math.min(pg * PAGE, total);
+        ctx.countText = "Showing " + from + "\u2013" + to + " of " + total + " application" + (total == 1 ? "" : "s");
+        var pager = "";
+        if (pages > 1) {
+            pager = '&lt;nav class="ap-pager" aria-label="Pagination">';
+            pager += pg > 1 ? '&lt;a href="' + href({ pg: pg - 1 }) + '">&amp;#8592; Previous&lt;/a>' : '&lt;span class="dis">&amp;#8592; Previous&lt;/span>';
+            var lo = Math.max(1, pg - 2), hi = Math.min(pages, pg + 2);
+            if (lo > 1) { pager += '&lt;a href="' + href({ pg: 1 }) + '">1&lt;/a>' + (lo > 2 ? '&lt;span class="gap">&amp;#8230;&lt;/span>' : ''); }
+            for (var pp = lo; pp &lt;= hi; pp++) { pager += pp == pg ? '&lt;b class="cur">' + pp + '&lt;/b>' : '&lt;a href="' + href({ pg: pp }) + '">' + pp + '&lt;/a>'; }
+            if (hi &lt; pages) { pager += (hi &lt; pages - 1 ? '&lt;span class="gap">&amp;#8230;&lt;/span>' : '') + '&lt;a href="' + href({ pg: pages }) + '">' + pages + '&lt;/a>'; }
+            pager += pg &lt; pages ? '&lt;a href="' + href({ pg: pg + 1 }) + '">Next &amp;#8594;&lt;/a>' : '&lt;span class="dis">Next &amp;#8594;&lt;/span>';
+            pager += '&lt;/nav>';
         }
-        ctx.orows = orows;
-        ctx.ocount = oc;
+        ctx.pager = pager;
     } catch (eTop) { ctx.err = "" + eTop; }
     ctx;
 </g:evaluate>
 
 <g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("status"),footer:u.footer()});</g:evaluate><html>
 <head>
-<title>My applications</title>
+<title>My Applications</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 
 <g:no_escape>${jvar_ui.css}</g:no_escape></head>
 <body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape>
 
-<div class="el-wrap"><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Your application journey</h1><p class="subtitle">Every step, in one place. Return here for status updates and next actions.</p></div></div>
-<p class="el-banner el-note">Your application updates stay on this page. No email notifications are sent.</p>
+<style>
+.el-app .ap-wrap{max-width:1160px;margin:auto;padding:32px 24px 56px}
+.el-app .ap-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 22px}
+.el-app a.ap-kpi{display:block;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;color:var(--ink);text-decoration:none;transition:border-color .15s ease,box-shadow .15s ease}
+.el-app a.ap-kpi:hover{border-color:#07878A66;box-shadow:0 6px 18px #102F4012;text-decoration:none}
+.el-app .ap-kpi strong{display:block;font-size:28px;letter-spacing:-.03em;line-height:1.1}
+.el-app .ap-kpi span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.el-app a.ap-kpi-hot{border-color:var(--brand);background:var(--soft)}
+.el-app .ap-tools{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.el-app .ap-form{display:grid;grid-template-columns:1fr 220px auto;gap:12px;align-items:center}
+.el-app .ap-form input[type=search],.el-app .ap-form select{margin:0!important;min-height:42px}
+.el-app .ap-form button{margin:0}
+.el-app .ap-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.el-app a.ap-chip{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink);font-size:12.5px;font-weight:600;text-decoration:none;background:transparent}
+.el-app a.ap-chip b{font-weight:700;color:var(--muted)}
+.el-app a.ap-chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.el-app a.ap-chip.on b{color:#fff}
+.el-app .ap-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 2px 12px;font-size:13px;color:var(--muted)}
+.el-app .ap-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:0 0 14px;transition:border-color .15s ease,box-shadow .15s ease}
+.el-app .ap-card:hover{border-color:#07878A55;box-shadow:0 6px 18px #102F4010}
+.el-app .ap-card.ap-hot{border-color:var(--brand)}
+.el-app .ap-card.ap-closed{opacity:.88}
+.el-app .ap-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.el-app .ap-card h3{margin:0 0 2px;font-size:17px;letter-spacing:-.01em;font-weight:700}
+.el-app .ap-meta{margin:0;font-size:12.5px;color:var(--muted)}
+.el-app .ap-steps{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:16px 0 14px;padding:0;counter-reset:s}
+.el-app .ap-steps li{position:relative;font-size:11.5px;color:var(--muted);padding-top:12px;border-top:4px solid var(--line);border-radius:2px;font-weight:600}
+.el-app .ap-steps li.done{border-top-color:var(--brand);color:var(--ink)}
+.el-app .ap-steps li.cur{border-top-color:var(--brand);color:var(--brand)}
+.el-app .ap-steps li.cur::after{content:"";position:absolute;top:-4px;right:0;width:50%;height:4px;background:var(--line);border-radius:0 2px 2px 0}
+.el-app .ap-next{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:#F1F5F7;border-radius:10px;padding:12px 14px}
+.el-app .ap-next.act{background:var(--soft);border:1px solid #BFE0DE}
+.el-app .ap-next p{margin:2px 0 0;font-size:13.5px;color:var(--ink)}
+.el-app .ap-next-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--brand)}
+.el-app a.ap-cta{display:inline-flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;padding:10px 18px;border-radius:9px;font-weight:650;font-size:13px;text-decoration:none;white-space:nowrap}
+.el-app a.ap-cta:hover{background:var(--brand-dark);text-decoration:none}
+.el-app .ap-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.el-app .ap-foot .ap-dates{margin:0;font-size:12px;color:var(--muted)}
+.el-app .ap-more{flex:0 0 auto;text-align:right;border:none;padding:0;background:none}
+.el-app .ap-more[open]{flex:0 0 100%}
+.el-app .ap-more summary{display:inline-block;cursor:pointer;font-size:13px;font-weight:650;color:#0B6E71;list-style:none;border:none;background:none;padding:0}
+.el-app .ap-more summary::-webkit-details-marker{display:none}
+.el-app .ap-more .ap-more-c{display:none}
+.el-app .ap-more[open] .ap-more-c{display:inline}
+.el-app .ap-more[open] .ap-more-o{display:none}
+.el-app .ap-more h4,.el-app .ap-more .ap-offer,.el-app .ap-more .ap-act{text-align:left}
+.el-app .ap-more h4{margin:14px 0 8px;font-size:13px}
+.el-app .ap-act{list-style:none;margin:0;padding:0}
+.el-app .ap-act li{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
+.el-app .ap-act li:last-child{border-bottom:0}
+.el-app .ap-act li span{color:var(--muted);font-size:12px}
+.el-app .ap-offer{background:var(--soft);border:1px solid #BFE0DE;border-radius:10px;padding:14px 16px;margin-top:6px}
+.el-app .ap-offer h4{margin:0 0 8px}
+.el-app .ap-offer-line{margin:0 0 8px;font-size:13px}
+.el-app .ap-offer-forms{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.el-app .ap-offer-forms form{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.el-app .ap-check{font-weight:500;display:flex;gap:8px;align-items:flex-start}
+.el-app .ap-check input{margin-top:3px}
+.el-app .ap-pager{display:flex;gap:6px;justify-content:center;align-items:center;margin:20px 0 6px;flex-wrap:wrap}
+.el-app .ap-pager a,.el-app .ap-pager b,.el-app .ap-pager .dis{padding:7px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--ink);text-decoration:none;background:var(--paper)}
+.el-app .ap-pager b.cur{background:var(--brand);border-color:var(--brand);color:#fff}
+.el-app .ap-pager .dis{opacity:.5}
+.el-app .ap-pager .gap{color:var(--muted)}
+.el-app .ap-empty{background:var(--paper);border:1px dashed #A9BDC7;border-radius:14px;padding:36px 24px;text-align:center}
+.el-app .ap-empty h2{margin:0 0 6px}
+.el-app .ap-empty p{color:var(--muted);margin:0 0 14px}
+@media(max-width:720px){
+ .el-app .ap-wrap{padding:20px 14px 40px}
+ .el-app .ap-kpis{grid-template-columns:1fr 1fr}
+ .el-app .ap-form{grid-template-columns:1fr}
+ .el-app .ap-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+ .el-app a.ap-chip{white-space:nowrap}
+ .el-app .ap-top{flex-direction:column}
+ .el-app .ap-steps li{font-size:10px}
+ .el-app .ap-next{flex-direction:column;align-items:stretch}
+ .el-app a.ap-cta{width:100%}
+ .el-app .ap-act li{grid-template-columns:1fr;gap:2px}
+ .el-app .ap-offer-forms{grid-template-columns:1fr}
+}
+</style>
+<div class="ap-wrap"><div class="page-heading"><div><p class="eyebrow">Candidate Portal</p><h1>My Applications</h1><p class="subtitle">Track your applications and manage your next steps.</p></div></div>
 <j:if test="${jvar_ctx.err != ''}">
   <p class="el-banner el-err">Page error: ${jvar_ctx.err}</p>
 </j:if>
 <j:if test="${jvar_ctx.msg != ''}">
   <j:if test="${jvar_ctx.bg == '#f4e6e6'}"><p class="el-banner el-err">${jvar_ctx.msg}</p></j:if><j:if test="${jvar_ctx.bg != '#f4e6e6'}"><p class="el-banner el-note">${jvar_ctx.msg}</p></j:if>
 </j:if>
-<div class="el-panel">
-<h2>My applications</h2>
-<j:if test="${!jvar_ctx.isHr}"><p class="el-hint">Guest submissions are tracked in the same browser session. Existing candidate accounts can still sign in. No real emails are sent.</p></j:if>
-<p class="el-count">Showing ${jvar_ctx.count} application(s).</p><j:if test="${jvar_ctx.isHr}"><p class="el-count"><g:no_escape>${jvar_ctx.fixnote}</g:no_escape></p></j:if>
-<g:no_escape>${jvar_ctx.cards}</g:no_escape>
-<j:if test="${jvar_ctx.count == 0}">
-<section class="el-empty"><p class="eyebrow">My applications</p><h2>No applications yet</h2><p>When you apply for an open role, your application and its progress tracker will appear here.</p><div class="el-empty-feats"><span>Progress tracker</span><span>Next-step guidance</span><span>Offer responses</span></div><p><a class="button secondary" href="x_1925675_employ_0_el_careers.do">Browse open roles</a></p><small>Your application status is private to this browser session.</small></section>
+<j:if test="${jvar_ctx.all == 0}">
+<section class="ap-empty"><h2>No applications yet</h2><p>You haven't applied to any positions yet. Explore open roles and your applications will appear here with their progress.</p><a class="ap-cta" href="x_1925675_employ_0_el_careers.do">Explore Careers</a></section>
 </j:if>
+<j:if test="${jvar_ctx.all != 0}">
+<g:no_escape>${jvar_ctx.kpis}</g:no_escape>
+<div class="ap-tools">
+<form class="ap-form" method="get" action="x_1925675_employ_0_el_status.do">
+<input type="hidden" name="f" value="${jvar_ctx.fv}"/>
+<input type="search" name="q" value="${jvar_ctx.qv}" maxlength="60" placeholder="Search by job title, department or application ID" aria-label="Search applications"/>
+<select name="s" aria-label="Sort applications" onchange="this.form.submit()"><g:no_escape>${jvar_ctx.sopts}</g:no_escape></select>
+<button type="submit">Search</button>
+</form>
+<g:no_escape>${jvar_ctx.chips}</g:no_escape>
 </div>
-<j:if test="${jvar_ctx.ocount &gt; 0}">
-<div class="el-panel">
-<h2>My offers</h2>
-<p class="el-hint">Review the annual INR amount before responding. HR schedules your start after you accept.</p>
-<table class="el-table">
-<tr><th>Job</th><th>Offer</th><th>Actions</th></tr>
-<g:no_escape>${jvar_ctx.orows}</g:no_escape>
-</table>
-</div>
+<div class="ap-bar"><span>${jvar_ctx.countText}</span><j:if test="${jvar_ctx.filtered}"><a href="${jvar_ctx.resetHref}">Reset filters</a></j:if></div>
+<j:if test="${jvar_ctx.total == 0}">
+<section class="ap-empty"><h2>No matching applications</h2><p>No applications match your search. Try changing your filters.</p><a class="ap-cta" href="${jvar_ctx.resetHref}">Reset filters</a></section>
+</j:if>
+<g:no_escape>${jvar_ctx.list}</g:no_escape>
+<g:no_escape>${jvar_ctx.pager}</g:no_escape>
 </j:if>
 <div class="el-panel">
 <p class="el-links"><a href="x_1925675_employ_0_el_careers.do">Open jobs</a><br/>
-<a href="x_1925675_employ_0_el_onboarding.do">My onboarding and device status</a><br/>
-<a href="x_1925675_employ_0_el_exit.do">Exit and device recovery</a></p>
+<j:if test="${jvar_ctx.isStaff}"><a href="x_1925675_employ_0_el_onboarding.do">My onboarding and device status</a><br/></j:if>
+<j:if test="${jvar_ctx.isStaff}"><a href="x_1925675_employ_0_el_exit.do">Exit and device recovery</a></j:if></p>
 </div>
 </div>
 <g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
@@ -277,13 +495,13 @@
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 04:52:02</sys_created_on>
         <sys_id>22b1dcb4471c53102c35dbe4116d435f</sys_id>
-        <sys_mod_count>28</sys_mod_count>
+        <sys_mod_count>41</sys_mod_count>
         <sys_name>el_status</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_22b1dcb4471c53102c35dbe4116d435f</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-21 08:23:17</sys_updated_on>
+        <sys_updated_on>2026-12-03 05:08:45</sys_updated_on>
     </sys_ui_page>
 </record_update>

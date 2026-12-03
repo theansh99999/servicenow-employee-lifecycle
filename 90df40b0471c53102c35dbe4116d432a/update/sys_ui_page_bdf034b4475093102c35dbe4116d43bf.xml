@@ -236,10 +236,10 @@
         if (!tok) { tok = ad.createTest(appId); }
         if (!app.canWrite() || !authzSendTest(app)) { return who + ": not permitted to update"; }
         app.u_stage = "test";
-        app.u_status_detail = "Assessment sent to candidate (demo link).";
+        app.u_status_detail = "Assessment sent to candidate.";
         if (!app.update()) { return who + ": could not update"; }
         elNotify(appId, "test_invite", elCandEmail(app), "Assessment invitation - " + elJobTitle(app),
-            "Please complete your assessment using this demo link: x_1925675_employ_0_el_test.do?sysparm_token=" + tok);
+            "Please complete your assessment using this link: x_1925675_employ_0_el_test.do?sysparm_token=" + tok);
         return "";
     }
 /** Pure selection policy. This class never queries or changes records. */
@@ -423,11 +423,11 @@ ElBulkSelection.prototype = {
                     if (!app.canWrite() || !authzSendTest(app)) { ctx.msg = "Not permitted to update this application."; ctx.bg = "#f4e6e6"; }
             else { var okU = true;
             app.u_stage = "test";
-                    app.u_status_detail = "Assessment sent to candidate (demo link).";
+                    app.u_status_detail = "Assessment sent to candidate.";
                     if (app.update()) {
                         elNotify(appId, "test_invite", elCandEmail(app), "Assessment invitation - " + elJobTitle(app),
-                            "Please complete your assessment using this demo link: x_1925675_employ_0_el_test.do?sysparm_token=" + tok);
-                        ctx.msg = "Assessment sent. Token for the demo: " + tok;
+                            "Please complete your assessment using this link: x_1925675_employ_0_el_test.do?sysparm_token=" + tok);
+                        ctx.msg = "Assessment sent. The candidate can start it from the Next step box on My applications.";
                     } else { ctx.msg = "Could not update the application."; ctx.bg = "#f4e6e6"; }
             }
                 }
@@ -643,7 +643,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                 var plannedSaved=po.update(); gs.getSession().putClientData("el_joining_replan", "");
                 if (!plannedSaved) { ctx.msg="Start date could not be saved."; ctx.bg="#f4e6e6"; }
                 else { pa.u_stage="offer"; pa.u_joining_date=pd; pa.u_status_detail="Joining scheduled for "+pd+". Awaiting actual start confirmation.";
-                    if (pa.update()) { ctx.msg="Start date scheduled for "+pd+". The candidate will be marked Joined only after actual start confirmation."; }
+                    if (pa.update()) { ctx.msg="Start date scheduled for "+pd+". HR will confirm actual joining on or after this date. The candidate has nothing to confirm."; }
                     else { ctx.msg="Offer date saved. Application needs review before actual joining."; ctx.bg="#f4e6e6"; }
                 }
             }
@@ -1006,13 +1006,13 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 07:08:31</sys_created_on>
         <sys_id>bdf034b4475093102c35dbe4116d43bf</sys_id>
-        <sys_mod_count>43</sys_mod_count>
+        <sys_mod_count>46</sys_mod_count>
         <sys_name>el_hr</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_bdf034b4475093102c35dbe4116d43bf</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-21 08:28:40</sys_updated_on>
+        <sys_updated_on>2026-12-03 03:49:03</sys_updated_on>
     </sys_ui_page>
 </record_update>
