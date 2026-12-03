@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?><database>
     <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="58d0dcf0471c53102c35dbe4116d43c4" label="El Application" max_length="40" name="x_1925675_employ_0_application" type="collection">
         <element label="Selection reason" max_length="1000" name="u_selection_reason" type="string"/>
+        <element default="0" label="Open tasks" max_length="40" name="u_open_tasks" type="integer"/>
         <element label="Offer" max_length="32" name="u_offer" reference="x_1925675_employ_0_offer" type="reference"/>
         <element label="Job" max_length="32" name="u_job" reference="x_1925675_employ_0_job" type="reference"/>
         <element label="Offboard confirmed by HR" max_length="40" name="u_offboard_confirmed" type="boolean"/>

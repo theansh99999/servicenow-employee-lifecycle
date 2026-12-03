@@ -29,7 +29,7 @@
         <role_conditions/>
         <script><![CDATA[(function executeRule(current,previous){
  var raw=''+gs.getSession().getClientData('el_p6_write');gs.getSession().putClientData('el_p6_write','');var p;try{p=JSON.parse(raw);}catch(e){}
- function deny(){gs.addErrorMessage('EL demo: use the authorized exit action.');current.setAbortAction(true);}
+ function deny(){gs.addErrorMessage('Use the authorized exit action.');current.setAbortAction(true);}
  var op=current.operation(),id=op=='insert'?'new':current.getUniqueValue();
  if(!p||p.user!=''+gs.getUserID()||p.table!=current.getTableName()||p.id!=id||p.op!=op||op=='delete'){deny();return;}
  var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr'),it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
@@ -52,7 +52,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>d442fd34475893102c35dbe4116d43d9</sys_id>
-        <sys_mod_count>0</sys_mod_count>
+        <sys_mod_count>9</sys_mod_count>
         <sys_name>EL Exit Task Guard</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -60,7 +60,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_d442fd34475893102c35dbe4116d43d9</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 11:53:46</sys_updated_on>
+        <sys_updated_on>2026-12-03 03:25:16</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

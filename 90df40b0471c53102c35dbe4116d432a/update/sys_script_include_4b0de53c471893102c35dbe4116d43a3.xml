@@ -17,13 +17,13 @@ ElOnboardingDemo.prototype = {
   var r=new GlideRecord(this.P+table);if(id){if(!r.get(id))throw new Error('Record missing');}else r.initialize();
   var permit={user:''+gs.getUserID(),table:r.getTableName(),id:id||'new',op:id?'update':'insert',values:values};
   gs.getSession().putClientData('el_p5_write',JSON.stringify(permit));
-  try{for(var k in values)r.setValue(k,values[k]);var saved=id?r.update():r.insert();if(!saved)throw new Error('Demo write rejected');return ''+saved;}
+  try{for(var k in values)r.setValue(k,values[k]);var saved=id?r.update():r.insert();if(!saved)throw new Error('Update was not accepted');if(table=='onboarding_task')this._recount(values.u_application||r.getValue('u_application'));return ''+saved;}
   finally{gs.getSession().putClientData('el_p5_write','');}
  },
  start:function(appId,backfill){
   if(!this._role('hr'))throw new Error('HR only');
   var a=new GlideRecord(this.P+'application');if(!a.get(appId)||a.getValue('u_stage')!='joined')throw new Error('Joining required');
-  var items=[['welcome','HR welcome checklist','HR','9605c4b8479853102c35dbe4116d430c'],['account','Mock account and access provisioning','IT','5205c4b8479853102c35dbe4116d431a'],['device','Assign synthetic laptop with serial number','IT','5205c4b8479853102c35dbe4116d431a']];
+  var items=[['welcome','HR welcome checklist','HR','9605c4b8479853102c35dbe4116d430c'],['account','Account and access provisioning','IT','5205c4b8479853102c35dbe4116d431a'],['device','Assign laptop and record serial number','IT','5205c4b8479853102c35dbe4116d431a']];
   for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'onboarding_task');t.addQuery('u_key',appId+':'+x[0]);t.query();if(!t.hasNext()){
    try{this._write('onboarding_task','',{u_application:appId,u_key:appId+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:backfill?'Backfilled after Phase5 setup; not original joining-trigger evidence.':''});}
    catch(e){
@@ -42,12 +42,57 @@ ElOnboardingDemo.prototype = {
   evidence=(''+(evidence||'')).trim();if(evidence.length<8||evidence.length>900)throw new Error('Enter 8-900 characters of evidence');
   var vals={u_status:'complete',u_evidence:evidence,u_completed_at:''+new GlideDateTime()};
   if(t.getValue('u_key').split(':')[1]=='device'){
-   serial=(''+(serial||'')).trim().toUpperCase();if(!/^DEMO-[A-Z0-9-]{4,60}$/.test(serial))throw new Error('Use a synthetic DEMO- serial');
+   serial=(''+(serial||'')).trim().toUpperCase();if(!/^[A-Z0-9][A-Z0-9-]{3,59}$/.test(serial))throw new Error('Enter a valid serial number (letters, numbers, dashes, 4 to 60 characters)');
    var d=new GlideRecord(this.P+'device');d.addQuery('u_serial_number',serial);d.query();if(d.hasNext())throw new Error('Serial already exists');
    var existing=new GlideRecord(this.P+'device');existing.addQuery('u_application',a.sys_id);existing.addQuery('u_status','assigned');existing.query();if(existing.hasNext())throw new Error('Application already has assigned device');
-   vals.u_device=this._write('device','',{u_origin_task_key:'task:'+taskId,u_application:''+a.sys_id,u_asset_tag:'EL-'+serial,u_serial_number:serial,u_model:'Demo Laptop (synthetic)',u_status:'assigned',u_assigned_to:''+a.u_candidate.u_user,u_assigned_at:''+new GlideDateTime()});
+   vals.u_device=this._write('device','',{u_origin_task_key:'task:'+taskId,u_application:''+a.sys_id,u_asset_tag:'EL-'+serial,u_serial_number:serial,u_model:'Company laptop',u_status:'assigned',u_assigned_to:''+a.u_candidate.u_user,u_assigned_at:''+new GlideDateTime()});
   }
   this._write('onboarding_task',taskId,vals);return true;
+ },
+ _slug:function(n){var p=(''+n).toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/);if(!p[0])p=['user'];return p.length>1?p[0]+'.'+p[p.length-1]:p[0];},
+ _free:function(base){
+  var u=base,i=1;
+  while(i<200){var s=new GlideRecord('sys_user');s.addQuery('user_name',u).addOrCondition('email',u+'@company.com');s.setLimit(1);s.query();if(!s.hasNext())return u;i++;u=base+i;}
+  throw new Error('Could not find a free username');
+ },
+ previewUsername:function(name){return this._free(this._slug(name));},
+ createAccount:function(appId){
+  if(!this._role('hr')&&!this._role('it'))throw new Error('HR or IT only');
+  var a=new GlideRecord(this.P+'application');if(!a.get(appId))throw new Error('Application missing');
+  var st=a.getValue('u_stage');if(!(st=='joined'||(st=='offer'&&a.getValue('u_joining_date'))))throw new Error('Account needs an accepted offer with a start date');
+  var c=new GlideRecord(this.P+'candidate');if(!c.get(a.getValue('u_candidate')))throw new Error('Candidate missing');
+  var key='el:'+c.getUniqueValue();
+  var ex=new GlideRecord('sys_user');ex.addQuery('source',key);ex.setLimit(1);ex.query();
+  var uid,uname,email,created=false;
+  if(ex.next()){uid=''+ex.getUniqueValue();uname=''+ex.getValue('user_name');email=''+ex.getValue('email');}
+  else{
+   var lu=c.getValue('u_user');if(lu){var eu=new GlideRecord('sys_user');if(!eu.get(lu))throw new Error('Linked user missing');uid=''+eu.getUniqueValue();uname=''+eu.getValue('user_name');email=''+eu.getValue('email');}else{
+   uname=this._free(this._slug(c.getValue('u_name')));email=uname+'@company.com';
+   var nm=(''+c.getValue('u_name')).trim().split(/\s+/);var u=new GlideRecord('sys_user');u.initialize();
+   u.setValue('user_name',uname);u.setValue('first_name',nm[0]);u.setValue('last_name',nm.length>1?nm.slice(1).join(' '):nm[0]);u.setValue('email',email);u.setValue('active',true);u.setValue('password_needs_reset',true);u.setValue('source',key);
+   var job=new GlideRecord(this.P+'job');if(job.get(a.getValue('u_job')))u.setValue('title',job.getValue('u_title'));
+   uid=u.insert();if(!uid)throw new Error('User creation was rejected');uid=''+uid;created=true;}
+  }
+  if(!c.getValue('u_user'))this._write('candidate',''+c.getUniqueValue(),{u_user:uid});
+  var nl=new GlideRecord(this.P+'notification_log');nl.addQuery('u_task_event_key','account:'+appId);nl.query();
+  if(created&&!nl.hasNext())this._write('notification_log','',{u_application:appId,u_type:'account_created',u_recipient:email,u_subject:'User account '+uname+' created; credential delivery requested',u_body:'Account created with forced password reset at first login. No password was generated, shown or stored. Email is off on this instance, so nothing was sent.',u_task_event_key:'account:'+appId});
+  var t=new GlideRecord(this.P+'onboarding_task');t.addQuery('u_key',appId+':account');t.addQuery('u_status','pending');t.query();
+  if(t.next()&&st=='joined')this._write('onboarding_task',''+t.getUniqueValue(),{u_status:'complete',u_evidence:(created?'User account '+uname+' created with forced password reset at first login.':'Existing account '+uname+' confirmed for this joiner.'),u_completed_at:''+new GlideDateTime()});
+  return {username:uname,email:email,existing:!created};
+ },
+ _recount:function(appId){
+  if(!appId)return 0;
+  var ga=new GlideAggregate(this.P+'onboarding_task');ga.addQuery('u_application',appId);ga.addQuery('u_status','pending');ga.addQuery('u_key','NOT LIKE',':access');ga.addAggregate('COUNT');ga.query();
+  var n=ga.next()?parseInt(ga.getAggregate('COUNT'),10):0;
+  var a=new GlideRecord(this.P+'application');
+  if(a.get(appId)&&parseInt(a.getValue('u_open_tasks')||'0',10)!=n)try{this._write('application',appId,{u_open_tasks:n});}catch(e){gs.info('EL recount skipped '+appId+': '+e.message);}
+  return n;
+ },
+ recountAll:function(){
+  if(!gs.hasRole('admin'))throw new Error('Admin only');
+  var ga=new GlideAggregate(this.P+'onboarding_task');ga.addAggregate('COUNT');ga.groupBy('u_application');ga.query();var k=0;
+  while(ga.next()){this._recount(''+ga.getValue('u_application'));k++;}
+  return k;
  },
  type:'ElOnboardingDemo'
 };
@@ -56,13 +101,13 @@ ElOnboardingDemo.prototype = {
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 11:31:01</sys_created_on>
         <sys_id>4b0de53c471893102c35dbe4116d43a3</sys_id>
-        <sys_mod_count>3</sys_mod_count>
+        <sys_mod_count>11</sys_mod_count>
         <sys_name>ElOnboardingDemo</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_include_4b0de53c471893102c35dbe4116d43a3</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 12:54:10</sys_updated_on>
+        <sys_updated_on>2026-12-02 18:00:17</sys_updated_on>
     </sys_script_include>
 </record_update>
