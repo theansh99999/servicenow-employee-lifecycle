@@ -23,7 +23,7 @@ ElOnboardingDemo.prototype = {
  start:function(appId,backfill){
   if(!this._role('hr'))throw new Error('HR only');
   var a=new GlideRecord(this.P+'application');if(!a.get(appId)||a.getValue('u_stage')!='joined')throw new Error('Joining required');
-  var items=[['welcome','HR welcome checklist','HR','9605c4b8479853102c35dbe4116d430c'],['account','Account and access provisioning','IT','5205c4b8479853102c35dbe4116d431a'],['device','Assign laptop and record serial number','IT','5205c4b8479853102c35dbe4116d431a']];
+  var items=[['welcome','HR welcome checklist','HR','9605c4b8479853102c35dbe4116d430c'],['account','Account and access provisioning','IT','5205c4b8479853102c35dbe4116d431a'],['device','Assign laptop from available stock','IT','5205c4b8479853102c35dbe4116d431a']];
   for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'onboarding_task');t.addQuery('u_key',appId+':'+x[0]);t.query();if(!t.hasNext()){
    try{this._write('onboarding_task','',{u_application:appId,u_key:appId+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:backfill?'Backfilled after Phase5 setup; not original joining-trigger evidence.':''});}
    catch(e){
@@ -34,7 +34,7 @@ ElOnboardingDemo.prototype = {
   }}
   return true;
  },
- complete:function(taskId,evidence,serial){
+ complete:function(taskId,evidence,deviceId){
   var t=new GlideRecord(this.P+'onboarding_task');if(!t.get(taskId))throw new Error('Task missing');
   if(t.getValue('u_team')=='HR'?!this._role('hr'):!this._role('it'))throw new Error('Assigned team only');
   var a=new GlideRecord(this.P+'application');if(!a.get(t.getValue('u_application'))||a.getValue('u_stage')!='joined')throw new Error('Joined application required');
@@ -42,12 +42,40 @@ ElOnboardingDemo.prototype = {
   evidence=(''+(evidence||'')).trim();if(evidence.length<8||evidence.length>900)throw new Error('Enter 8-900 characters of evidence');
   var vals={u_status:'complete',u_evidence:evidence,u_completed_at:''+new GlideDateTime()};
   if(t.getValue('u_key').split(':')[1]=='device'){
-   serial=(''+(serial||'')).trim().toUpperCase();if(!/^[A-Z0-9][A-Z0-9-]{3,59}$/.test(serial))throw new Error('Enter a valid serial number (letters, numbers, dashes, 4 to 60 characters)');
-   var d=new GlideRecord(this.P+'device');d.addQuery('u_serial_number',serial);d.query();if(d.hasNext())throw new Error('Serial already exists');
+   deviceId=(''+(deviceId||'')).trim();
+   if(!/^[a-f0-9]{32}$/.test(deviceId))throw new Error('Select an available device from stock');
    var existing=new GlideRecord(this.P+'device');existing.addQuery('u_application',a.sys_id);existing.addQuery('u_status','assigned');existing.query();if(existing.hasNext())throw new Error('Application already has assigned device');
-   vals.u_device=this._write('device','',{u_origin_task_key:'task:'+taskId,u_application:''+a.sys_id,u_asset_tag:'EL-'+serial,u_serial_number:serial,u_model:'Company laptop',u_status:'assigned',u_assigned_to:''+a.u_candidate.u_user,u_assigned_at:''+new GlideDateTime()});
+   if(!a.u_candidate.u_user)throw new Error('Create the joiner user account before assigning a device');
+   vals.u_device=this._claimDevice(deviceId,taskId,''+a.sys_id,''+a.u_candidate.u_user);
   }
-  this._write('onboarding_task',taskId,vals);return true;
+  try{this._write('onboarding_task',taskId,vals);}
+  catch(e){if(vals.u_device)this._releaseDevice(vals.u_device);throw e;}
+  return true;
+ },
+ _claimDevice:function(deviceId,taskId,appId,userId){
+  var dv=new GlideRecord(this.P+'device');
+  if(!dv.get(deviceId)||dv.getValue('u_status')!='in_stock')throw new Error('That device is no longer available. Refresh the list and pick another one.');
+  var vals={u_status:'assigned',u_application:appId,u_assigned_to:userId,u_assigned_at:''+new GlideDateTime(),u_origin_task_key:'task:'+taskId,u_assignment_key:'claim:'+taskId};
+  var permit={user:''+gs.getUserID(),table:this.P+'device',id:deviceId,op:'update',values:vals};
+  gs.getSession().putClientData('el_p7_stock',JSON.stringify(permit));
+  try{
+   var claim=new GlideRecord(this.P+'device');
+   claim.addQuery('sys_id',deviceId);claim.addQuery('u_status','in_stock');
+   for(var k in vals)claim.setValue(k,vals[k]);
+   claim.updateMultiple();
+  }finally{gs.getSession().putClientData('el_p7_stock','');}
+  var chk=new GlideRecord(this.P+'device');
+  if(!chk.get(deviceId)||chk.getValue('u_origin_task_key')!='task:'+taskId)throw new Error('That device is no longer available. Refresh the list and pick another one.');
+  return deviceId;
+ },
+ _releaseDevice:function(deviceId){
+  try{
+   var d=new GlideRecord(this.P+'device');if(!d.get(deviceId)||d.getValue('u_status')!='assigned')return;
+   var vals={u_status:'in_stock',u_application:'',u_assigned_to:'',u_assigned_at:'',u_origin_task_key:'',u_assignment_key:''};
+   var permit={user:''+gs.getUserID(),table:this.P+'device',id:deviceId,op:'update',values:vals};
+   gs.getSession().putClientData('el_p7_stock',JSON.stringify(permit));
+   try{for(var k in vals)d.setValue(k,vals[k]);d.update();}finally{gs.getSession().putClientData('el_p7_stock','');}
+  }catch(e){gs.info('EL device claim release failed for '+deviceId);}
  },
  _slug:function(n){var p=(''+n).toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/);if(!p[0])p=['user'];return p.length>1?p[0]+'.'+p[p.length-1]:p[0];},
  _free:function(base){
@@ -74,8 +102,11 @@ ElOnboardingDemo.prototype = {
    uid=u.insert();if(!uid)throw new Error('User creation was rejected');uid=''+uid;created=true;}
   }
   if(!c.getValue('u_user'))this._write('candidate',''+c.getUniqueValue(),{u_user:uid});
-  var nl=new GlideRecord(this.P+'notification_log');nl.addQuery('u_task_event_key','account:'+appId);nl.query();
-  if(created&&!nl.hasNext())this._write('notification_log','',{u_application:appId,u_type:'account_created',u_recipient:email,u_subject:'User account '+uname+' created; credential delivery requested',u_body:'Account created with forced password reset at first login. No password was generated, shown or stored. Email is off on this instance, so nothing was sent.',u_task_event_key:'account:'+appId});
+  var EMP_ROLE_ID='c41fd7e747b01f102c35dbe4116d4315';
+  var g=new GlideRecord('sys_user_has_role');g.addQuery('user',uid);g.addQuery('role',EMP_ROLE_ID);g.query();if(!g.next()){g.initialize();g.setValue('user',uid);g.setValue('role',EMP_ROLE_ID);g.setValue('state','active');g.insert();}
+  var raw=new ElAccountSetup().issue(''+c.getUniqueValue());
+  var link='https://dev462887.service-now.com/x_1925675_employ_0_el_set_password.do?token='+raw;
+  this._write('notification_log','',{u_application:appId,u_type:'account_created',u_recipient:email,u_subject:'Employee account '+uname+' created - set your password',u_body:'Your employee account '+uname+' ('+email+') is ready. Set your password within 24 hours using this one-time setup link: '+link+' The link works once and then stops working. Your password is never shown to or stored by anyone else.',u_task_event_key:'account:'+appId+':'+new GlideDateTime().getNumericValue()});
   var t=new GlideRecord(this.P+'onboarding_task');t.addQuery('u_key',appId+':account');t.addQuery('u_status','pending');t.query();
   if(t.next()&&st=='joined')this._write('onboarding_task',''+t.getUniqueValue(),{u_status:'complete',u_evidence:(created?'User account '+uname+' created with forced password reset at first login.':'Existing account '+uname+' confirmed for this joiner.'),u_completed_at:''+new GlideDateTime()});
   return {username:uname,email:email,existing:!created};
@@ -96,18 +127,19 @@ ElOnboardingDemo.prototype = {
  },
  type:'ElOnboardingDemo'
 };
+
 ]]></script>
         <sys_class_name>sys_script_include</sys_class_name>
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 11:31:01</sys_created_on>
         <sys_id>4b0de53c471893102c35dbe4116d43a3</sys_id>
-        <sys_mod_count>11</sys_mod_count>
+        <sys_mod_count>16</sys_mod_count>
         <sys_name>ElOnboardingDemo</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_include_4b0de53c471893102c35dbe4116d43a3</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-02 18:00:17</sys_updated_on>
+        <sys_updated_on>2026-12-03 06:45:56</sys_updated_on>
     </sys_script_include>
 </record_update>

@@ -9,7 +9,7 @@
         <mobile_callable>false</mobile_callable>
         <name>ElExitDemo</name>
         <sandbox_callable>false</sandbox_callable>
-        <script><![CDATA[var ElExitDemo=Class.create();
+        <script><![CDATA[var ElExitDemo = Class.create();
 ElExitDemo.prototype={
  P:'x_1925675_employ_0_',
  _role:function(r){return gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.'+r);},
@@ -19,8 +19,8 @@ ElExitDemo.prototype={
   if(!this._role('hr'))throw new Error('HR only');this._app(id);
   var due=new GlideDateTime();due.addDaysUTC(7);
   var items=[['hr_exit','HR exit and document checklist','HR','9605c4b8479853102c35dbe4116d430c',''],['revoke','Mock account and access revocation','IT','5205c4b8479853102c35dbe4116d431a','']];
-  var d=new GlideRecord(this.P+'device');d.addQuery('u_application',id);d.addQuery('u_status','assigned');d.query();while(d.next())items.push(['return_'+d.getUniqueValue(),'Recover synthetic device '+d.getValue('u_serial_number'),'IT','5205c4b8479853102c35dbe4116d431a',d.getUniqueValue()]);
-  for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'exit_task');t.addQuery('u_key',id+':'+x[0]);t.query();if(!t.hasNext()){var v={u_application:id,u_key:id+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:'Pending simulated exit checklist.',u_due_at:''+due};if(x[4])v.u_device=x[4];this._write('exit_task','',v);}}
+  var d=new GlideRecord(this.P+'device');d.addQuery('u_application',id);d.addQuery('u_status','assigned');d.query();while(d.next())items.push(['return_'+d.getUniqueValue(),'Recover device '+d.getValue('u_serial_number'),'IT','5205c4b8479853102c35dbe4116d431a',d.getUniqueValue()]);
+  for(var i=0;i<items.length;i++){var x=items[i],t=new GlideRecord(this.P+'exit_task');t.addQuery('u_key',id+':'+x[0]);t.query();if(!t.hasNext()){var v={u_application:id,u_key:id+':'+x[0],u_title:x[1],u_team:x[2],u_status:'pending',u_assigned_to:x[3],u_evidence:'Exit checklist task raised by HR.',u_due_at:''+due};if(x[4])v.u_device=x[4];this._write('exit_task','',v);}}
   return true;
  },
  complete:function(id,evidence){
@@ -34,21 +34,33 @@ ElExitDemo.prototype={
   var t=new GlideRecord(this.P+'exit_task');t.addQuery('u_application',id);t.addQuery('u_status','!=','complete');t.query();if(t.hasNext())return false;
   var d=new GlideRecord(this.P+'device');d.addQuery('u_application',id);d.addQuery('u_status','!=','returned');d.query();return !d.hasNext();
  },
- close:function(id){if(!this._role('hr'))throw new Error('HR only');if(!this.ready(id))throw new Error('Complete all exit tasks and recover every device first');var a=this._app(id);gs.getSession().putClientData('el_exit_close',(''+gs.getUserID())+':'+id);try{a.setValue('u_stage','offboarded');a.setValue('u_status_detail','Offboarded; synthetic exit checks complete and all demo devices returned.');var saved=a.update();if(!saved)throw new Error('Closure rejected');}finally{gs.getSession().putClientData('el_exit_close','');}return true;},
+ close:function(id){
+  if(!this._role('hr'))throw new Error('HR only');
+  if(!this.ready(id))throw new Error('Complete all exit tasks and recover every device first');
+  var a=this._app(id);
+  var c=new GlideRecord(this.P+'candidate');var deact='no linked user account';
+  if(c.get(a.getValue('u_candidate'))&&c.getValue('u_user')){var u=new GlideRecord('sys_user');if(u.get(''+c.getValue('u_user'))){if(u.getValue('active')=='1'||u.getValue('locked_out')!='1'){u.setValue('active',false);u.setValue('locked_out',true);if(!u.update())throw new Error('Account deactivation was rejected');deact='user account '+u.getValue('user_name')+' deactivated and locked out';}else deact='user account '+u.getValue('user_name')+' was already deactivated';}}
+  gs.getSession().putClientData('el_exit_close',(''+gs.getUserID())+':'+id);
+  try{a.setValue('u_stage','offboarded');a.setValue('u_status_detail','Offboarding complete: exit checks finished, every device returned, '+deact+'.');var saved=a.update();if(!saved)throw new Error('Closure rejected');}finally{gs.getSession().putClientData('el_exit_close','');}
+  var nl=new GlideRecord(this.P+'notification_log');nl.addQuery('u_task_event_key','deact:'+id);nl.query();
+  if(!nl.hasNext()){var em='';if(c.getValue('u_user')){var ue=new GlideRecord('sys_user');if(ue.get(''+c.getValue('u_user')))em=''+ue.getValue('email');}
+   this._write('notification_log','',{u_application:id,u_type:'account_deactivated',u_recipient:em,u_subject:'Offboarding closed; employee account deactivated',u_body:'HR closed this offboarding after all exit tasks and device returns completed. Result: '+deact+'. Historical records are preserved; nothing was deleted.',u_task_event_key:'deact:'+id});}
+  return true;},
  type:'ElExitDemo'
 };
+
 ]]></script>
         <sys_class_name>sys_script_include</sys_class_name>
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 11:53:45</sys_created_on>
         <sys_id>8c42fd34475893102c35dbe4116d43d2</sys_id>
-        <sys_mod_count>0</sys_mod_count>
+        <sys_mod_count>2</sys_mod_count>
         <sys_name>ElExitDemo</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_include_8c42fd34475893102c35dbe4116d43d2</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 11:53:45</sys_updated_on>
+        <sys_updated_on>2026-12-03 05:31:26</sys_updated_on>
     </sys_script_include>
 </record_update>

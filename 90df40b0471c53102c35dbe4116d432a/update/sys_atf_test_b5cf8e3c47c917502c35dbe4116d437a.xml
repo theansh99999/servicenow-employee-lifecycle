@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_atf_test">
+    <sys_atf_test action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <copied_from/>
+        <description>Scoped QA ATF test covering ElJobManager, ElExternalModuleBridge, ElAssetCmdbSync, and EL - Isolated device guard negative test.</description>
+        <enable_parameterized_testing>false</enable_parameterized_testing>
+        <fail_on_server_error>false</fail_on_server_error>
+        <name>EL QA - Scoped Module &amp; Guard Verification</name>
+        <parameters/>
+        <remember/>
+        <sn_atf_tg_generated>false</sn_atf_tg_generated>
+        <sys_class_name>sys_atf_test</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:49:50</sys_created_on>
+        <sys_id>b5cf8e3c47c917502c35dbe4116d437a</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>EL QA - Scoped Module &amp; Guard Verification</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_atf_test_b5cf8e3c47c917502c35dbe4116d437a</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:49:50</sys_updated_on>
+        <test_origin>manual</test_origin>
+    </sys_atf_test>
+    <sys_variable_value action="delete_multiple" query="document_key=b5cf8e3c47c917502c35dbe4116d437a"/>
+</record_update>

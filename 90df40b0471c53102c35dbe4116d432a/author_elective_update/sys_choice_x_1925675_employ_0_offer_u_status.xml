@@ -153,6 +153,25 @@
             <element>u_status</element>
             <hint/>
             <inactive>false</inactive>
+            <label>Expired</label>
+            <language>en</language>
+            <name>x_1925675_employ_0_offer</name>
+            <sequence>45</sequence>
+            <synonyms/>
+            <sys_created_by>admin</sys_created_by>
+            <sys_created_on>2026-12-03 07:34:38</sys_created_on>
+            <sys_domain>global</sys_domain>
+            <sys_domain_path>/</sys_domain_path>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_updated_by>admin</sys_updated_by>
+            <sys_updated_on>2026-12-03 07:34:38</sys_updated_on>
+            <value>expired</value>
+        </sys_choice>
+        <sys_choice action="INSERT_OR_UPDATE">
+            <dependent_value/>
+            <element>u_status</element>
+            <hint/>
+            <inactive>false</inactive>
             <label>Joined</label>
             <language>en</language>
             <name>x_1925675_employ_0_offer</name>

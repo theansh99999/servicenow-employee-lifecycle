@@ -12,7 +12,10 @@
                 <element inactive_on_update="false" label="Pass" sequence="2" value="pass"/>
             </choice>
         </element>
+        <element label="External interview ID" max_length="100" name="u_external_interview_id" type="string"/>
         <element label="Interviewer" max_length="32" name="u_interviewer" reference="sys_user" type="reference"/>
+        <element label="External sync status" max_length="40" name="u_external_sync_status" type="string"/>
+        <element label="Meeting URL" max_length="500" name="u_meeting_url" type="url"/>
         <index name="index">
             <element name="u_application"/>
         </index>

@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElJobManager</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>HR Job Posting CRUD, role enforcement, status lifecycle transitions, and notification logging.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElJobManager</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElJobManager = Class.create();
+ElJobManager.prototype = {
+    TABLE: 'x_1925675_employ_0_job',
+    LOG_TABLE: 'x_1925675_employ_0_notification_log',
+    VALID_STATUSES: { draft: true, published: true, closed: true },
+    VALID_EMP_TYPES: { full_time: true, part_time: true, contract: true, internship: true, intern: true },
+    VALID_WORK_MODES: { onsite: true, hybrid: true, remote: true },
+    VALID_EXP_LEVELS: { entry: true, mid: true, senior: true, lead: true, executive: true },
+
+    _isHrOrAdmin: function() {
+        return gs.hasRole('admin') ||
+            gs.hasRole('x_1925675_employ_0.hr') ||
+            gs.hasRole('x_1925675_employ_0.hr_manager');
+    },
+
+    _requireHr: function() {
+        if (!this._isHrOrAdmin()) {
+            throw new Error('HR or admin role required');
+        }
+    },
+
+    _pick: function(payload, key1, key2) {
+        if (!payload) return undefined;
+        if (payload[key1] !== undefined) return payload[key1];
+        if (key2 && payload[key2] !== undefined) return payload[key2];
+        return undefined;
+    },
+
+    _normEmpType: function(val) {
+        var v = ('' + (val || 'full_time')).trim().toLowerCase();
+        if (v === 'intern') return 'internship';
+        return this.VALID_EMP_TYPES[v] ? v : 'full_time';
+    },
+
+    _serialize: function(gr) {
+        var obj = {
+            sys_id: '' + gr.getUniqueValue(),
+            u_title: '' + (gr.getValue('u_title') || ''),
+            u_department: '' + (gr.getValue('u_department') || ''),
+            u_location: '' + (gr.getValue('u_location') || ''),
+            u_openings: parseInt(gr.getValue('u_openings') || '0', 10),
+            u_description: '' + (gr.getValue('u_description') || ''),
+            u_status: '' + (gr.getValue('u_status') || 'draft'),
+            sys_created_on: '' + (gr.getValue('sys_created_on') || ''),
+            sys_updated_on: '' + (gr.getValue('sys_updated_on') || '')
+        };
+        if (gr.isValidField('u_employment_type')) {
+            obj.u_employment_type = '' + (gr.getValue('u_employment_type') || 'full_time');
+        }
+        if (gr.isValidField('u_work_mode')) {
+            obj.u_work_mode = '' + (gr.getValue('u_work_mode') || '');
+        }
+        if (gr.isValidField('u_experience_level')) {
+            obj.u_experience_level = '' + (gr.getValue('u_experience_level') || '');
+        }
+        if (gr.isValidField('u_salary_range')) {
+            obj.u_salary_range = '' + (gr.getValue('u_salary_range') || '');
+        }
+        if (gr.isValidField('u_skills')) {
+            obj.u_skills = '' + (gr.getValue('u_skills') || '');
+        }
+        if (gr.isValidField('u_closing_date')) {
+            obj.u_closing_date = '' + (gr.getValue('u_closing_date') || '');
+        }
+        if (gr.isValidField('u_published_at')) {
+            obj.u_published_at = '' + (gr.getValue('u_published_at') || '');
+        }
+        if (gr.isValidField('u_closed_at')) {
+            obj.u_closed_at = '' + (gr.getValue('u_closed_at') || '');
+        }
+        if (gr.isValidField('u_hiring_manager')) {
+            obj.u_hiring_manager = '' + (gr.getValue('u_hiring_manager') || '');
+        }
+        return obj;
+    },
+
+    _logEvent: function(jobId, eventType, title, detail) {
+        try {
+            var nl = new GlideRecord(this.LOG_TABLE);
+            nl.initialize();
+            nl.setValue('u_type', eventType);
+            nl.setValue('u_recipient', 'el.hr@example.invalid');
+            nl.setValue('u_subject', 'Job ' + eventType.replace('job_', '') + ': ' + title);
+            nl.setValue('u_body', detail);
+            nl.setValue('u_task_event_key', 'job:' + jobId + ':' + eventType + ':' + new GlideDateTime().getNumericValue());
+            nl.insert();
+        } catch (e) {
+            gs.info('ElJobManager notification log skipped: ' + e.message);
+        }
+    },
+
+    listJobs: function(filters) {
+        filters = filters || {};
+        var isHr = this._isHrOrAdmin();
+        var gr = new GlideRecord(this.TABLE);
+
+        if (!isHr) {
+            gr.addQuery('u_status', 'published');
+            gr.addQuery('u_openings', '>', 0);
+        } else if (filters.status && filters.status !== 'all') {
+            var st = ('' + filters.status).trim().toLowerCase();
+            if (this.VALID_STATUSES[st]) {
+                gr.addQuery('u_status', st);
+            }
+        }
+
+        if (filters.department) {
+            gr.addQuery('u_department', 'CONTAINS', ('' + filters.department).trim());
+        }
+        if (filters.location) {
+            gr.addQuery('u_location', 'CONTAINS', ('' + filters.location).trim());
+        }
+        var empType = this._pick(filters, 'employment_type', 'u_employment_type');
+        if (empType && gr.isValidField('u_employment_type')) {
+            gr.addQuery('u_employment_type', this._normEmpType(empType));
+        }
+        var workMode = this._pick(filters, 'work_mode', 'u_work_mode');
+        if (workMode && gr.isValidField('u_work_mode')) {
+            gr.addQuery('u_work_mode', ('' + workMode).trim().toLowerCase());
+        }
+        var search = filters.search || filters.q;
+        if (search) {
+            var q = ('' + search).trim();
+            if (q) {
+                var qc = gr.addQuery('u_title', 'CONTAINS', q);
+                qc.addOrCondition('u_department', 'CONTAINS', q);
+                qc.addOrCondition('u_location', 'CONTAINS', q);
+                if (gr.isValidField('u_skills')) {
+                    qc.addOrCondition('u_skills', 'CONTAINS', q);
+                }
+            }
+        }
+
+        gr.orderByDesc('sys_created_on');
+        gr.query();
+        var out = [];
+        while (gr.next()) {
+            out.push(this._serialize(gr));
+        }
+        return out;
+    },
+
+    getJob: function(jobSysId) {
+        var gr = new GlideRecord(this.TABLE);
+        if (!jobSysId || !gr.get('' + jobSysId)) {
+            throw new Error('Job posting not found');
+        }
+        if (!this._isHrOrAdmin() && ('' + gr.getValue('u_status')) !== 'published') {
+            throw new Error('Job posting not found');
+        }
+        return this._serialize(gr);
+    },
+
+    createJob: function(payload) {
+        this._requireHr();
+        payload = payload || {};
+
+        var title = ('' + (this._pick(payload, 'title', 'u_title') || '')).trim();
+        var dept = ('' + (this._pick(payload, 'department', 'u_department') || '')).trim();
+        var loc = ('' + (this._pick(payload, 'location', 'u_location') || '')).trim();
+        var desc = ('' + (this._pick(payload, 'description', 'u_description') || '')).trim();
+        var openingsRaw = this._pick(payload, 'openings', 'u_openings');
+        var openings = parseInt(openingsRaw === undefined ? '1' : openingsRaw, 10);
+        var status = ('' + (this._pick(payload, 'status', 'u_status') || 'draft')).trim().toLowerCase();
+        var empType = this._normEmpType(this._pick(payload, 'employment_type', 'u_employment_type'));
+        var workMode = ('' + (this._pick(payload, 'work_mode', 'u_work_mode') || '')).trim().toLowerCase();
+        var expLevel = ('' + (this._pick(payload, 'experience_level', 'u_experience_level') || '')).trim().toLowerCase();
+        var salaryRange = ('' + (this._pick(payload, 'salary_range', 'u_salary_range') || '')).trim().substring(0, 100);
+        var skills = ('' + (this._pick(payload, 'skills', 'u_skills') || '')).trim().substring(0, 300);
+        var closingDate = ('' + (this._pick(payload, 'closing_date', 'u_closing_date') || '')).trim().substring(0, 10);
+        var hiringMgr = ('' + (this._pick(payload, 'hiring_manager', 'u_hiring_manager') || '')).trim();
+
+        if (title.length < 3 || title.length > 160) {
+            throw new Error('Job title must be 3 to 160 characters');
+        }
+        if (!dept || dept.length > 100) {
+            throw new Error('Department is required (1 to 100 characters)');
+        }
+        if (!loc || loc.length > 100) {
+            throw new Error('Location is required (1 to 100 characters)');
+        }
+        if (isNaN(openings) || openings < 1 || openings > 999) {
+            throw new Error('Openings must be an integer >= 1');
+        }
+        if (status !== 'draft' && status !== 'published') {
+            throw new Error('Initial job status must be draft or published');
+        }
+        if (closingDate && !/^\d{4}-\d{2}-\d{2}$/.test(closingDate)) {
+            throw new Error('Closing date must be YYYY-MM-DD');
+        }
+
+        var gr = new GlideRecord(this.TABLE);
+        gr.initialize();
+        gr.setValue('u_title', title);
+        gr.setValue('u_department', dept);
+        gr.setValue('u_location', loc);
+        gr.setValue('u_openings', openings);
+        gr.setValue('u_description', desc);
+        gr.setValue('u_status', status);
+
+        if (gr.isValidField('u_employment_type')) {
+            gr.setValue('u_employment_type', empType);
+        }
+        if (gr.isValidField('u_work_mode') && this.VALID_WORK_MODES[workMode]) {
+            gr.setValue('u_work_mode', workMode);
+        }
+        if (gr.isValidField('u_experience_level') && this.VALID_EXP_LEVELS[expLevel]) {
+            gr.setValue('u_experience_level', expLevel);
+        }
+        if (gr.isValidField('u_salary_range') && salaryRange) {
+            gr.setValue('u_salary_range', salaryRange);
+        }
+        if (gr.isValidField('u_skills') && skills) {
+            gr.setValue('u_skills', skills);
+        }
+        if (gr.isValidField('u_closing_date') && closingDate) {
+            gr.setValue('u_closing_date', closingDate);
+        }
+        if (gr.isValidField('u_hiring_manager') && hiringMgr) {
+            gr.setValue('u_hiring_manager', hiringMgr);
+        }
+        if (status === 'published' && gr.isValidField('u_published_at')) {
+            gr.setValue('u_published_at', new GlideDateTime().getValue());
+        }
+
+        var id = gr.insert();
+        if (!id) {
+            throw new Error('Failed to create job posting');
+        }
+        this._logEvent('' + id, status === 'published' ? 'job_published' : 'job_created', title,
+            'Job posting "' + title + '" (' + dept + ', ' + loc + ') created with status ' + status + '.');
+        return '' + id;
+    },
+
+    updateJob: function(jobSysId, payload) {
+        this._requireHr();
+        payload = payload || {};
+        var gr = new GlideRecord(this.TABLE);
+        if (!jobSysId || !gr.get('' + jobSysId)) {
+            throw new Error('Job posting not found');
+        }
+
+        var title = this._pick(payload, 'title', 'u_title');
+        if (title !== undefined) {
+            title = ('' + title).trim();
+            if (title.length < 3 || title.length > 160) {
+                throw new Error('Job title must be 3 to 160 characters');
+            }
+            gr.setValue('u_title', title);
+        }
+
+        var dept = this._pick(payload, 'department', 'u_department');
+        if (dept !== undefined) {
+            dept = ('' + dept).trim();
+            if (!dept || dept.length > 100) {
+                throw new Error('Department is required (1 to 100 characters)');
+            }
+            gr.setValue('u_department', dept);
+        }
+
+        var loc = this._pick(payload, 'location', 'u_location');
+        if (loc !== undefined) {
+            loc = ('' + loc).trim();
+            if (!loc || loc.length > 100) {
+                throw new Error('Location is required (1 to 100 characters)');
+            }
+            gr.setValue('u_location', loc);
+        }
+
+        var openingsRaw = this._pick(payload, 'openings', 'u_openings');
+        if (openingsRaw !== undefined) {
+            var openings = parseInt(openingsRaw, 10);
+            if (isNaN(openings) || openings < 1 || openings > 999) {
+                throw new Error('Openings must be an integer >= 1');
+            }
+            gr.setValue('u_openings', openings);
+        }
+
+        var desc = this._pick(payload, 'description', 'u_description');
+        if (desc !== undefined) {
+            gr.setValue('u_description', ('' + desc).trim());
+        }
+
+        var empType = this._pick(payload, 'employment_type', 'u_employment_type');
+        if (empType !== undefined && gr.isValidField('u_employment_type')) {
+            gr.setValue('u_employment_type', this._normEmpType(empType));
+        }
+
+        var workMode = this._pick(payload, 'work_mode', 'u_work_mode');
+        if (workMode !== undefined && gr.isValidField('u_work_mode')) {
+            workMode = ('' + workMode).trim().toLowerCase();
+            if (!workMode || this.VALID_WORK_MODES[workMode]) {
+                gr.setValue('u_work_mode', workMode);
+            }
+        }
+
+        var expLevel = this._pick(payload, 'experience_level', 'u_experience_level');
+        if (expLevel !== undefined && gr.isValidField('u_experience_level')) {
+            expLevel = ('' + expLevel).trim().toLowerCase();
+            if (!expLevel || this.VALID_EXP_LEVELS[expLevel]) {
+                gr.setValue('u_experience_level', expLevel);
+            }
+        }
+
+        var salaryRange = this._pick(payload, 'salary_range', 'u_salary_range');
+        if (salaryRange !== undefined && gr.isValidField('u_salary_range')) {
+            gr.setValue('u_salary_range', ('' + salaryRange).trim().substring(0, 100));
+        }
+
+        var skills = this._pick(payload, 'skills', 'u_skills');
+        if (skills !== undefined && gr.isValidField('u_skills')) {
+            gr.setValue('u_skills', ('' + skills).trim().substring(0, 300));
+        }
+
+        var closingDate = this._pick(payload, 'closing_date', 'u_closing_date');
+        if (closingDate !== undefined && gr.isValidField('u_closing_date')) {
+            closingDate = ('' + closingDate).trim().substring(0, 10);
+            if (closingDate && !/^\d{4}-\d{2}-\d{2}$/.test(closingDate)) {
+                throw new Error('Closing date must be YYYY-MM-DD');
+            }
+            gr.setValue('u_closing_date', closingDate);
+        }
+
+        var hiringMgr = this._pick(payload, 'hiring_manager', 'u_hiring_manager');
+        if (hiringMgr !== undefined && gr.isValidField('u_hiring_manager')) {
+            gr.setValue('u_hiring_manager', ('' + hiringMgr).trim());
+        }
+
+        if (!gr.update()) {
+            throw new Error('Failed to update job posting');
+        }
+        return true;
+    },
+
+    publishJob: function(jobSysId) {
+        this._requireHr();
+        var gr = new GlideRecord(this.TABLE);
+        if (!jobSysId || !gr.get('' + jobSysId)) {
+            throw new Error('Job posting not found');
+        }
+        var cur = '' + gr.getValue('u_status');
+        if (cur === 'published') {
+            return true;
+        }
+        gr.setValue('u_status', 'published');
+        if (gr.isValidField('u_published_at')) {
+            gr.setValue('u_published_at', new GlideDateTime().getValue());
+        }
+        if (gr.isValidField('u_closed_at')) {
+            gr.setValue('u_closed_at', '');
+        }
+        if (!gr.update()) {
+            throw new Error('Failed to publish job posting');
+        }
+        this._logEvent('' + jobSysId, 'job_published', '' + gr.getValue('u_title'),
+            'Job posting "' + gr.getValue('u_title') + '" is now published.');
+        return true;
+    },
+
+    closeJob: function(jobSysId) {
+        this._requireHr();
+        var gr = new GlideRecord(this.TABLE);
+        if (!jobSysId || !gr.get('' + jobSysId)) {
+            throw new Error('Job posting not found');
+        }
+        var cur = '' + gr.getValue('u_status');
+        if (cur === 'closed') {
+            return true;
+        }
+        gr.setValue('u_status', 'closed');
+        if (gr.isValidField('u_closed_at')) {
+            gr.setValue('u_closed_at', new GlideDateTime().getValue());
+        }
+        if (!gr.update()) {
+            throw new Error('Failed to close job posting');
+        }
+        this._logEvent('' + jobSysId, 'job_closed', '' + gr.getValue('u_title'),
+            'Job posting "' + gr.getValue('u_title') + '" has been closed.');
+        return true;
+    },
+
+    reopenJob: function(jobSysId) {
+        this._requireHr();
+        var gr = new GlideRecord(this.TABLE);
+        if (!jobSysId || !gr.get('' + jobSysId)) {
+            throw new Error('Job posting not found');
+        }
+        var cur = '' + gr.getValue('u_status');
+        if (cur !== 'closed' && cur !== 'draft') {
+            return true;
+        }
+        gr.setValue('u_status', 'published');
+        if (gr.isValidField('u_published_at')) {
+            gr.setValue('u_published_at', new GlideDateTime().getValue());
+        }
+        if (gr.isValidField('u_closed_at')) {
+            gr.setValue('u_closed_at', '');
+        }
+        if (!gr.update()) {
+            throw new Error('Failed to reopen job posting');
+        }
+        this._logEvent('' + jobSysId, 'job_reopened', '' + gr.getValue('u_title'),
+            'Job posting "' + gr.getValue('u_title') + '" has been reopened and published.');
+        return true;
+    },
+
+    type: 'ElJobManager'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:06:33</sys_created_on>
+        <sys_id>abd5023c478917502c35dbe4116d43fd</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElJobManager</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_abd5023c478917502c35dbe4116d43fd</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:36:07</sys_updated_on>
+    </sys_script_include>
+</record_update>

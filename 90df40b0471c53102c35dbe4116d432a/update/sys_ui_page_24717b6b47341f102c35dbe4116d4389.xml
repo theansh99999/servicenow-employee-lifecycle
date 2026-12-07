@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script><![CDATA[addLoadEvent(function(){
+document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});
+});]]></client_script>
+        <description>Device inventory: stock, assignment, returns and inspection.</description>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_devices.do</endpoint>
+        <html>&lt;?xml version="1.0" encoding="utf-8" ?&gt;
+&lt;j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide"&gt;
+&lt;g:evaluate var="jvar_c" object="true"&gt;&lt;![CDATA[
+var c={allowed:false,body:"",msg:"",err:false};
+try{
+var P='x_1925675_employ_0_';
+var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr');
+var it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
+c.allowed=hr||it;
+if(!c.allowed)throw new Error('Device inventory is available to HR and IT staff.');
+var ux=new ElExperience();function esc(s){return ux.esc(s);}
+function nz(v){return (v===null||v===undefined)?'':''+v;}
+var PAGE=10;
+function prm(n){var v=RP.getParameterValue(n);return v?(''+v):'';}
+var action=prm('sysparm_action');
+if(action){
+ var tk=''+gs.getSession().getClientData('el_inv_csrf');gs.getSession().putClientData('el_inv_csrf','');
+ if(!tk||tk!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');
+ if(!it)throw new Error('Device inventory changes are IT only');
+ var inv=new ElDeviceInventory();
+ if(action=='add'){
+  inv.addDevice(prm('serial'),prm('asset_tag'),prm('model'),{
+   manufacturer:prm('manufacturer'),
+   category:prm('category'),
+   warrantyEnd:prm('warranty_end')
+  });
+  c.msg='Device added to stock.';
+ }
+ else if(action=='inspect_pass'){inv.inspect(prm('device_id'),true,prm('notes'));c.msg='Inspection passed. Device is back in stock.';}
+ else if(action=='inspect_fail'){inv.inspect(prm('device_id'),false,prm('notes'));c.msg='Device retired from service.';}
+}
+var token2=GlideSecureRandomUtil.getSecureRandomString(32);gs.getSession().putClientData('el_inv_csrf',token2);
+var q=prm('q').substring(0,60),st=prm('st')||'all',cat=prm('cat')||'all';
+var pg=parseInt(prm('pg')||'1',10);if(!(pg&gt;0))pg=1;
+function base(gr){
+ if(st!='all')gr.addQuery('u_status',st);
+ if(cat!='all'&amp;&amp;gr.isValidField('u_category'))gr.addQuery('u_category',cat);
+ if(q){var s1=gr.addQuery('u_serial_number','CONTAINS',q);s1.addOrCondition('u_asset_tag','CONTAINS',q);s1.addOrCondition('u_model','CONTAINS',q);if(gr.isValidField('u_manufacturer'))s1.addOrCondition('u_manufacturer','CONTAINS',q);}
+}
+function cnt(s){var ga=new GlideAggregate(P+'device');ga.addQuery('u_status',s);ga.addAggregate('COUNT');ga.query();return ga.next()?parseInt(ga.getAggregate('COUNT'),10):0;}
+var kStock=cnt('in_stock'),kAsg=cnt('assigned'),kRet=cnt('returned'),kRtd=cnt('retired');
+var g0=new GlideRecord(P+'device');base(g0);g0.query();var total=g0.getRowCount();
+var pages=Math.max(1,Math.ceil(total/PAGE));if(pg&gt;pages)pg=pages;
+var g=new GlideRecord(P+'device');base(g);g.orderByDesc('sys_updated_on');g.orderByDesc('sys_id');g.query();
+var skip=(pg-1)*PAGE,seen=0,taken=0,tr='';
+var BL={in_stock:'el-ok',assigned:'el-st-offer',returned:'el-wait',retired:'el-bad'};
+var LB={in_stock:'In stock',assigned:'Assigned',returned:'Returned',retired:'Retired'};
+function fmtHist(raw){
+ if(!raw)return '';
+ try{
+  var arr=JSON.parse(raw);
+  if(arr&amp;&amp;arr.length){
+   var out='&lt;details style="margin:6px 0 0;padding:8px 10px"&gt;&lt;summary style="font-size:11.5px"&gt;Audit trail ('+arr.length+')&lt;/summary&gt;&lt;ul class="history" style="font-size:11.5px"&gt;';
+   for(var hi=arr.length-1;hi&gt;=0&amp;&amp;hi&gt;=arr.length-5;hi--){
+    var it2=arr[hi];
+    out+='&lt;li style="padding:5px 0"&gt;&lt;strong&gt;'+esc(it2.event||it2.action||'event')+'&lt;/strong&gt; · '+esc(it2.at||it2.ts||'')+(it2.by?' · '+esc(it2.by):'')+'&lt;/li&gt;';
+   }
+   return out+'&lt;/ul&gt;&lt;/details&gt;';
+  }
+ }catch(eh){}
+ return '&lt;details style="margin:6px 0 0;padding:8px 10px"&gt;&lt;summary style="font-size:11.5px"&gt;Audit trail&lt;/summary&gt;&lt;pre style="white-space:pre-wrap;font-size:11px;margin:4px 0 0"&gt;'+esc(raw)+'&lt;/pre&gt;&lt;/details&gt;';
+}
+while(g.next()){seen++;if(seen&lt;=skip)continue;if(taken&gt;=PAGE)break;taken++;
+ var s=''+g.getValue('u_status');
+ var asg='-';if(g.getValue('u_assigned_to')){var su=new GlideRecord('sys_user');if(su.get(g.getValue('u_assigned_to')))asg=esc(su.getValue('name'))+'&lt;small&gt;'+esc(su.getValue('user_name'))+'&lt;/small&gt;';}
+ var mfr=g.isValidField('u_manufacturer')?nz(g.getValue('u_manufacturer')):'';
+ var catLbl=g.isValidField('u_category')?nz(g.getDisplayValue('u_category')):'';
+ var warr=g.isValidField('u_warranty_end')?nz(g.getValue('u_warranty_end')):'';
+ var cmdbId=g.isValidField('u_cmdb_ci')?nz(g.getValue('u_cmdb_ci')):'';
+ var assetId=g.isValidField('u_asset')?nz(g.getValue('u_asset')):'';
+ var histRaw=g.isValidField('u_assignment_history')?nz(g.getValue('u_assignment_history')):'';
+ var modelCell=esc(nz(g.getValue('u_model')));
+ var subMeta=[];if(mfr)subMeta.push(esc(mfr));if(catLbl)subMeta.push(esc(catLbl));if(warr)subMeta.push('Warranty '+esc(warr));
+ if(subMeta.length)modelCell+='&lt;small&gt;'+subMeta.join(' · ')+'&lt;/small&gt;';
+ var badges='';
+ if(cmdbId)badges+=' &lt;span class="el-badge el-st-applied" title="Linked to CMDB CI"&gt;CMDB CI&lt;/span&gt;';
+ if(assetId)badges+=' &lt;span class="el-badge el-st-interview" title="Linked to Hardware Asset"&gt;ALM Asset&lt;/span&gt;';
+ var meta='';if(s=='assigned')meta='Assigned '+esc(nz((''+g.getValue('u_assigned_at')).substring(0,10)));
+ else if(s=='returned')meta='Returned '+esc(nz((''+g.getValue('u_returned_at')).substring(0,10)));
+ if(g.getValue('u_inspection_status'))meta+=(meta?' &amp;#183; ':'')+'Inspection '+esc(nz(g.getValue('u_inspection_status')))+(g.getValue('u_inspection_notes')?': '+esc(nz(g.getValue('u_inspection_notes'))):'');
+ if(histRaw)meta+=fmtHist(histRaw);
+ var act='';
+ if(it&amp;&amp;s=='returned'){act='&lt;form method="post" action="x_1925675_employ_0_el_devices.do"&gt;&lt;input type="hidden" name="device_id" value="'+g.getUniqueValue()+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;input type="text" name="notes" maxlength="500" placeholder="Inspection notes (required to retire)"/&gt;&lt;div class="inline-actions"&gt;&lt;button type="submit" class="btn-sm" name="sysparm_action" value="inspect_pass"&gt;Pass, back to stock&lt;/button&gt;&lt;button type="submit" name="sysparm_action" value="inspect_fail" class="secondary btn-sm"&gt;Retire&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;';}
+ tr+='&lt;tr&gt;&lt;td&gt;'+esc(nz(g.getValue('u_serial_number')))+'&lt;small&gt;'+esc(nz(g.getValue('u_asset_tag')))+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;'+modelCell+badges+'&lt;/td&gt;&lt;td&gt;&lt;span class="el-badge '+(BL[s]||'')+'"&gt;'+(LB[s]||esc(s))+'&lt;/span&gt;&lt;/td&gt;&lt;td&gt;'+asg+'&lt;/td&gt;&lt;td&gt;'+meta+'&lt;/td&gt;&lt;td&gt;'+act+'&lt;/td&gt;&lt;/tr&gt;';
+}
+if(!tr)tr='&lt;tr&gt;&lt;td colspan="6" class="empty"&gt;'+(q||st!='all'||cat!='all'?'No devices match this view.':'No devices yet. Add stock below.')+'&lt;/td&gt;&lt;/tr&gt;';
+function href(over){var o={q:q,st:st,cat:cat,pg:pg};for(var k in over)o[k]=over[k];var s=[];for(var k2 in o){if(o[k2]!==''&amp;&amp;!(k2=='pg'&amp;&amp;(''+o[k2])=='1')&amp;&amp;!(k2=='st'&amp;&amp;o[k2]=='all')&amp;&amp;!(k2=='cat'&amp;&amp;o[k2]=='all'))s.push(k2+'='+encodeURIComponent(o[k2]));}return 'x_1925675_employ_0_el_devices.do'+(s.length?'?'+s.join('&amp;amp;'):'');}
+var kp='&lt;div class="metric-grid"&gt;&lt;a class="metric" href="'+href({st:'in_stock',pg:1})+'"&gt;&lt;span&gt;In stock&lt;/span&gt;&lt;strong class="accent"&gt;'+kStock+'&lt;/strong&gt;&lt;/a&gt;&lt;a class="metric" href="'+href({st:'assigned',pg:1})+'"&gt;&lt;span&gt;Assigned&lt;/span&gt;&lt;strong&gt;'+kAsg+'&lt;/strong&gt;&lt;/a&gt;&lt;a class="metric" href="'+href({st:'returned',pg:1})+'"&gt;&lt;span&gt;Returned, awaiting inspection&lt;/span&gt;&lt;strong&gt;'+kRet+'&lt;/strong&gt;&lt;/a&gt;&lt;a class="metric" href="'+href({st:'retired',pg:1})+'"&gt;&lt;span&gt;Retired&lt;/span&gt;&lt;strong&gt;'+kRtd+'&lt;/strong&gt;&lt;/a&gt;&lt;/div&gt;';
+var form='&lt;form class="toolbar" method="get" action="x_1925675_employ_0_el_devices.do"&gt;&lt;label&gt;Search&lt;input type="text" name="q" maxlength="60" value="'+esc(q)+'" placeholder="Serial, asset tag, model or manufacturer"/&gt;&lt;/label&gt;&lt;label&gt;Status&lt;select name="st" onchange="this.form.submit()"&gt;'+[['all','All statuses'],['in_stock','In stock'],['assigned','Assigned'],['returned','Returned'],['retired','Retired']].map(function(o){return '&lt;option value="'+o[0]+'"'+(st==o[0]?' selected="selected"':'')+'&gt;'+o[1]+'&lt;/option&gt;';}).join('')+'&lt;/select&gt;&lt;/label&gt;&lt;label&gt;Category&lt;select name="cat" onchange="this.form.submit()"&gt;'+[['all','All categories'],['laptop','Laptop'],['desktop','Desktop / Workstation'],['monitor','Monitor / Display'],['mobile','Mobile / Tablet'],['peripheral','Peripherals &amp;amp; Dock']].map(function(o){return '&lt;option value="'+o[0]+'"'+(cat==o[0]?' selected="selected"':'')+'&gt;'+o[1]+'&lt;/option&gt;';}).join('')+'&lt;/select&gt;&lt;/label&gt;&lt;button type="submit"&gt;Apply&lt;/button&gt;&lt;/form&gt;';
+var addf='';
+if(it)addf='&lt;details class="card"&gt;&lt;summary&gt;Add a device to stock&lt;/summary&gt;&lt;form method="post" action="x_1925675_employ_0_el_devices.do"&gt;&lt;input type="hidden" name="sysparm_action" value="add"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;div class="form-grid"&gt;&lt;label&gt;Serial number&lt;input type="text" name="serial" maxlength="60" required="required" placeholder="e.g. DELL-5450-9K2M007"/&gt;&lt;/label&gt;&lt;label&gt;Asset tag&lt;input type="text" name="asset_tag" maxlength="40" required="required" placeholder="e.g. EL-IT-1007"/&gt;&lt;/label&gt;&lt;label&gt;Model&lt;input type="text" name="model" maxlength="80" required="required" placeholder="e.g. Dell Latitude 5450"/&gt;&lt;/label&gt;&lt;label&gt;Manufacturer&lt;input type="text" name="manufacturer" maxlength="80" placeholder="e.g. Dell, Apple, Lenovo"/&gt;&lt;/label&gt;&lt;label&gt;Category&lt;select name="category"&gt;&lt;option value="laptop"&gt;Laptop&lt;/option&gt;&lt;option value="desktop"&gt;Desktop / Workstation&lt;/option&gt;&lt;option value="monitor"&gt;Monitor / Display&lt;/option&gt;&lt;option value="mobile"&gt;Mobile / Tablet&lt;/option&gt;&lt;option value="peripheral"&gt;Peripherals &amp;amp; Dock&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;label&gt;Warranty end date&lt;input type="date" name="warranty_end"/&gt;&lt;/label&gt;&lt;/div&gt;&lt;button type="submit"&gt;Add to stock&lt;/button&gt;&lt;/form&gt;&lt;/details&gt;';
+var pager='&lt;span class="muted"&gt;'+total+' devices &amp;#183; page '+pg+' of '+pages+'&lt;/span&gt;&lt;span class="inline-actions"&gt;'+(pg&gt;1?'&lt;a class="button secondary" href="'+href({pg:pg-1})+'"&gt;Previous&lt;/a&gt;':'')+(pg&lt;pages?'&lt;a class="button secondary" href="'+href({pg:pg+1})+'"&gt;Next&lt;/a&gt;':'')+'&lt;/span&gt;';
+c.body=kp+form+addf+'&lt;section class="card"&gt;&lt;div class="table-wrap"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Serial / asset tag&lt;/th&gt;&lt;th&gt;Model &amp;amp; Specs&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;&lt;th&gt;Assigned to&lt;/th&gt;&lt;th&gt;History &amp;amp; Audit&lt;/th&gt;&lt;th&gt;Actions&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;'+tr+'&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;div class="pagination"&gt;'+pager+'&lt;/div&gt;&lt;/section&gt;';
+}catch(e){c.msg=e.message||(''+e);c.err=true;}
+c.msg=new ElExperience().clean(c.msg);c;
+]]&gt;&lt;/g:evaluate&gt;
+&lt;g:evaluate var="jvar_ui" object="true"&gt;var u=new ElExperience();({css:u.css(),header:u.header("devices"),footer:u.footer()});&lt;/g:evaluate&gt;&lt;html&gt;
+&lt;head&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"/&gt;&lt;title&gt;Device inventory | Employee Lifecycle&lt;/title&gt;&lt;g:no_escape&gt;${jvar_ui.css}&lt;/g:no_escape&gt;&lt;/head&gt;
+&lt;body&gt;&lt;div class="el-app"&gt;&lt;g:no_escape&gt;${jvar_ui.header}&lt;/g:no_escape&gt;
+&lt;main&gt;&lt;div class="el-wrap"&gt;
+&lt;j:if test="${!jvar_c.allowed}"&gt;
+&lt;section class="el-empty"&gt;&lt;p class="eyebrow"&gt;Device inventory&lt;/p&gt;&lt;h2&gt;Staff access required&lt;/h2&gt;&lt;p&gt;The device inventory is available to HR and IT staff.&lt;/p&gt;&lt;/section&gt;
+&lt;/j:if&gt;
+&lt;j:if test="${jvar_c.allowed}"&gt;
+&lt;div class="page-heading"&gt;&lt;div&gt;&lt;p class="eyebrow"&gt;IT assets&lt;/p&gt;&lt;h1&gt;Device inventory&lt;/h1&gt;&lt;p class="subtitle"&gt;Hardware stock, CMDB/Asset linkage, assignments, returns, and inspection audit trail.&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;j:if test="${jvar_c.msg != ''}"&gt;
+  &lt;j:if test="${jvar_c.err}"&gt;&lt;p class="el-banner el-err" role="status"&gt;${jvar_c.msg}&lt;/p&gt;&lt;/j:if&gt;
+  &lt;j:if test="${!jvar_c.err}"&gt;&lt;p class="el-banner" role="status"&gt;${jvar_c.msg}&lt;/p&gt;&lt;/j:if&gt;
+&lt;/j:if&gt;
+&lt;g:no_escape&gt;${jvar_c.body}&lt;/g:no_escape&gt;
+&lt;/j:if&gt;
+&lt;/div&gt;&lt;/main&gt;
+&lt;g:no_escape&gt;${jvar_ui.footer}&lt;/g:no_escape&gt;
+
+&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;
+&lt;/j:jelly&gt;
+</html>
+        <name>el_devices</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 06:44:09</sys_created_on>
+        <sys_id>24717b6b47341f102c35dbe4116d4389</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>el_devices</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_24717b6b47341f102c35dbe4116d4389</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-07 00:45:27</sys_updated_on>
+    </sys_ui_page>
+</record_update>

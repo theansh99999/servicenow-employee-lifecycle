@@ -28,7 +28,58 @@
         <rest_variables/>
         <role_conditions/>
         <script><![CDATA[// EL_PHASE6_RETURN_ROUTE: only exact exit permits use the return-only branch.
-if(gs.getSession().getClientData('el_p6_write')){
+// EL_PHASE7_STOCK_ROUTE: stock intake, claim, release, inspection and CMDB metadata permits only.
+if(gs.getSession().getClientData('el_p7_stock')){
+(function executeRule(current,previous){
+ var raw=''+gs.getSession().getClientData('el_p7_stock');gs.getSession().putClientData('el_p7_stock','');var p;try{p=JSON.parse(raw);}catch(e){}
+ function deny(){gs.addErrorMessage('Use the authorized device inventory action.');current.setAbortAction(true);}
+ var op=current.operation(),id=op=='insert'?'new':current.getUniqueValue();
+ if(!p||p.user!=''+gs.getUserID()||p.table!=current.getTableName()||p.id!=id||p.op!=op||op=='delete'){deny();return;}
+ if(!(gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it'))){deny();return;}
+ for(var k in p.values){if((p.values[k]==='' ? (current.getValue(k)===null?'':(''+current.getValue(k))) : (''+current.getValue(k))) != (''+p.values[k])){deny();return;}}
+ var fs=current.getElements();for(var i=0;i<fs.length;i++){var f=fs[i].getName();if(f.indexOf('u_')==0&&((op=='insert'&&current.getValue(f)!=null&&current.getValue(f)!='')||(op=='update'&&(''+current.getValue(f))!=(''+previous.getValue(f))))&&!(f in p.values)){deny();return;}}
+ if(op=='insert'){
+  if(current.getValue('u_status')!='in_stock'||current.getValue('u_application')||current.getValue('u_assigned_to')){deny();return;}
+  if(!/^[A-Z0-9][A-Z0-9-]{3,59}$/.test(current.getValue('u_serial_number'))||!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(current.getValue('u_asset_tag'))||!current.getValue('u_model')){deny();return;}
+  return;
+ }
+ var prev=''+previous.getValue('u_status'),cur=''+current.getValue('u_status');
+ if(prev==cur){
+  var meta={u_category:1,u_manufacturer:1,u_warranty_end:1,u_warranty_expires:1,u_cmdb_ci:1,u_asset:1,u_assignment_history:1};
+  var hasMeta=false;
+  for(var mk in p.values){if(!meta[mk]){deny();return;}hasMeta=true;}
+  if(!hasMeta){deny();return;}
+  return;
+ }
+ if(prev=='in_stock'&&cur=='assigned'){
+  var a=new GlideRecord('x_1925675_employ_0_application');if(!a.get(current.getValue('u_application'))||a.getValue('u_stage')!='joined'){deny();return;}
+  if(!current.getValue('u_assigned_to')||!current.getValue('u_assigned_at')||!/^task:[a-f0-9]{32}$/.test(''+current.getValue('u_origin_task_key'))||!current.getValue('u_assignment_key')){deny();return;}
+  var allowed={u_status:1,u_application:1,u_assigned_to:1,u_assigned_at:1,u_origin_task_key:1,u_assignment_key:1,u_assignment_history:1};for(var dk in p.values)if(!allowed[dk]){deny();return;}
+  var origin=new GlideRecord('x_1925675_employ_0_onboarding_task');if(!origin.get((''+current.getValue('u_origin_task_key')).slice(5))||origin.getValue('u_application')!=''+a.getUniqueValue()||origin.getValue('u_key')!=a.getUniqueValue()+':device'||origin.getValue('u_status')!='pending'){deny();return;}
+  return;
+ }
+ if(prev=='assigned'&&cur=='in_stock'){
+  var rel={u_status:1,u_application:1,u_assigned_to:1,u_assigned_at:1,u_origin_task_key:1,u_assignment_key:1,u_assignment_history:1};for(var rk in p.values)if(!rel[rk]){deny();return;}
+  if(current.getValue('u_application')||current.getValue('u_assigned_to')||current.getValue('u_assigned_at')||current.getValue('u_origin_task_key')||current.getValue('u_assignment_key')){deny();return;}
+  var ot=new GlideRecord('x_1925675_employ_0_onboarding_task');
+  if(!ot.get((''+previous.getValue('u_origin_task_key')).slice(5))||ot.getValue('u_status')!='pending'){deny();return;}
+  return;
+ }
+ if(prev=='returned'&&(cur=='in_stock'||cur=='retired')){
+  if((cur=='in_stock')!=(''+current.getValue('u_inspection_status')=='passed')){deny();return;}
+  if(!current.getValue('u_inspected_by')||!current.getValue('u_inspected_at')){deny();return;}
+  if(cur=='in_stock'&&(current.getValue('u_application')||current.getValue('u_assigned_to')||current.getValue('u_assigned_at'))){deny();return;}
+  var insp={u_status:1,u_inspection_status:1,u_inspected_by:1,u_inspected_at:1,u_inspection_notes:1,u_application:1,u_assigned_to:1,u_assigned_at:1,u_assignment_history:1};for(var ik in p.values)if(!insp[ik]){deny();return;}
+  return;
+ }
+ if(prev==cur){
+  var meta={u_category:1,u_manufacturer:1,u_warranty_end:1,u_cmdb_ci:1,u_asset:1,u_assignment_history:1};for(var mk in p.values)if(!meta[mk]){deny();return;}
+  return;
+ }
+ deny();
+})(current,previous);
+
+}else if(gs.getSession().getClientData('el_p6_write')){
 (function executeRule(current,previous){
  var raw=''+gs.getSession().getClientData('el_p6_write');gs.getSession().putClientData('el_p6_write','');var p;try{p=JSON.parse(raw);}catch(e){}
  function deny(){gs.addErrorMessage('Use the authorized exit action.');current.setAbortAction(true);}
@@ -75,7 +126,7 @@ if(gs.getSession().getClientData('el_p6_write')){
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>db0da93c471893102c35dbe4116d43a8</sys_id>
-        <sys_mod_count>16</sys_mod_count>
+        <sys_mod_count>19</sys_mod_count>
         <sys_name>EL - Isolated device guard</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -83,7 +134,7 @@ if(gs.getSession().getClientData('el_p6_write')){
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_db0da93c471893102c35dbe4116d43a8</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-03 03:25:16</sys_updated_on>
+        <sys_updated_on>2026-12-06 20:11:59</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

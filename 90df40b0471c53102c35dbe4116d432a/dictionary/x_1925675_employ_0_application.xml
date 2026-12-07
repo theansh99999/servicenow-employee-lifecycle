@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?><database>
     <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="58d0dcf0471c53102c35dbe4116d43c4" label="El Application" max_length="40" name="x_1925675_employ_0_application" type="collection">
+        <element label="Shortlist score" max_length="40" name="u_shortlist_score" type="integer"/>
+        <element label="Resume extracted on" max_length="40" name="u_resume_extracted_on" type="glide_date_time"/>
         <element label="Selection reason" max_length="1000" name="u_selection_reason" type="string"/>
         <element default="0" label="Open tasks" max_length="40" name="u_open_tasks" type="integer"/>
         <element label="Offer" max_length="32" name="u_offer" reference="x_1925675_employ_0_offer" type="reference"/>
@@ -19,8 +21,23 @@
                 <element inactive_on_update="false" label="Offboarding" sequence="65" value="offboarding"/>
             </choice>
         </element>
+        <element label="Resume extracted text" max_length="8000" name="u_resume_text" type="string"/>
         <element label="Rejection reason" max_length="1000" name="u_rejection_reason" type="string"/>
+        <element label="Resume extraction status" max_length="20" name="u_resume_extraction_status" type="string"/>
+        <element choice="1" default="none" label="Shortlist status" max_length="40" name="u_shortlist_status" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Strong Yes" sequence="20" value="strong_yes"/>
+                <element inactive_on_update="false" label="Yes" sequence="30" value="yes"/>
+                <element inactive_on_update="false" label="Not Evaluated" sequence="10" value="none"/>
+                <element inactive_on_update="false" label="Maybe" sequence="40" value="maybe"/>
+                <element inactive_on_update="false" label="No" sequence="50" value="no"/>
+            </choice>
+        </element>
+        <element label="Shortlist summary" max_length="1000" name="u_shortlist_summary" type="string"/>
         <element label="Status detail" max_length="500" name="u_status_detail" type="string"/>
+        <element label="Resume extraction error" max_length="255" name="u_resume_extraction_error" type="string"/>
+        <element label="Current resume attachment" max_length="32" name="u_resume_attachment_id" type="string"/>
+        <element label="External shortlist ID" max_length="100" name="u_external_shortlist_id" type="string"/>
         <index name="index">
             <element name="u_candidate"/>
         </index>

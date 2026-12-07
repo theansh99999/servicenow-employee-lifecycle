@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElDeviceInventory</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Device inventory: stock intake, inspection and restock for employee lifecycle provisioning.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElDeviceInventory</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElDeviceInventory = Class.create();
+ElDeviceInventory.prototype = {
+ P:'x_1925675_employ_0_',
+ _role:function(r){return gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.'+r);},
+ _write7:function(id,values){
+  var r=new GlideRecord(this.P+'device');if(id){if(!r.get(id))throw new Error('Device missing');}else r.initialize();
+  var permit={user:''+gs.getUserID(),table:r.getTableName(),id:id||'new',op:id?'update':'insert',values:values};
+  gs.getSession().putClientData('el_p7_stock',JSON.stringify(permit));
+  try{for(var k in values)r.setValue(k,values[k]);var saved=id?r.update():r.insert();if(!saved)throw new Error('Update was not accepted');return ''+saved;}
+  finally{gs.getSession().putClientData('el_p7_stock','');}
+ },
+ addDevice:function(serial,assetTag,model,opts){
+  if(!this._role('it'))throw new Error('IT only');
+  opts=opts||{};
+  serial=(''+(serial||'')).trim().toUpperCase();assetTag=(''+(assetTag||'')).trim().toUpperCase();model=(''+(model||'')).trim();
+  if(!/^[A-Z0-9][A-Z0-9-]{3,59}$/.test(serial))throw new Error('Enter a valid serial number (letters, numbers, dashes, 4 to 60 characters)');
+  if(!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(assetTag))throw new Error('Enter a valid asset tag (letters, numbers, dashes, 3 to 40 characters)');
+  if(model.length<2||model.length>80)throw new Error('Enter the device model (2 to 80 characters)');
+  var d=new GlideRecord(this.P+'device');d.addQuery('u_serial_number',serial);d.query();if(d.hasNext())throw new Error('A device with this serial number already exists');
+  var d2=new GlideRecord(this.P+'device');d2.addQuery('u_asset_tag',assetTag);d2.query();if(d2.hasNext())throw new Error('A device with this asset tag already exists');
+  var vals={u_serial_number:serial,u_asset_tag:assetTag,u_model:model,u_status:'in_stock'};
+  if(opts.manufacturer&&d.isValidField('u_manufacturer'))vals.u_manufacturer=(''+opts.manufacturer).trim().substring(0,80);
+  if(opts.category&&d.isValidField('u_category'))vals.u_category=(''+opts.category).trim();
+  var warr=opts.warrantyEnd||opts.warrantyExpires;
+  if(warr){
+   if(d.isValidField('u_warranty_end'))vals.u_warranty_end=(''+warr).trim().substring(0,10);
+   else if(d.isValidField('u_warranty_expires'))vals.u_warranty_expires=(''+warr).trim().substring(0,10);
+  }
+  if(opts.cmdbCi&&d.isValidField('u_cmdb_ci'))vals.u_cmdb_ci=(''+opts.cmdbCi).trim();
+  if(opts.asset&&d.isValidField('u_asset'))vals.u_asset=(''+opts.asset).trim();
+  if(d.isValidField('u_assignment_history')){
+   vals.u_assignment_history=new ElAssetCmdbSync().buildHistoryJson('','intake',{serial:serial,asset_tag:assetTag,model:model});
+  }
+  return this._write7('',vals);
+ },
+ inspect:function(deviceId,pass,notes){
+  if(!this._role('it'))throw new Error('IT only');
+  var d=new GlideRecord(this.P+'device');if(!d.get(deviceId))throw new Error('Device missing');
+  if(d.getValue('u_status')!='returned')throw new Error('Only returned devices can be inspected');
+  notes=(''+(notes||'')).trim();if(notes.length>500)throw new Error('Notes must be 500 characters or fewer');
+  if(!pass&&!notes)throw new Error('Say why the device is being retired');
+  var vals=pass?{u_status:'in_stock',u_inspection_status:'passed',u_inspected_by:''+gs.getUserID(),u_inspected_at:''+new GlideDateTime(),u_inspection_notes:notes,u_application:'',u_assigned_to:'',u_assigned_at:''}
+              :{u_status:'retired',u_inspection_status:'failed',u_inspected_by:''+gs.getUserID(),u_inspected_at:''+new GlideDateTime(),u_inspection_notes:notes};
+  if(d.isValidField('u_assignment_history')){
+   vals.u_assignment_history=new ElAssetCmdbSync().buildHistoryJson(d.getValue('u_assignment_history'),pass?'inspect_pass':'inspect_fail',{notes:notes});
+  }
+  return this._write7(deviceId,vals);
+ },
+ updateMetadata:function(deviceId,opts){
+  if(!this._role('it'))throw new Error('IT only');
+  opts=opts||{};
+  var d=new GlideRecord(this.P+'device');if(!d.get(deviceId))throw new Error('Device missing');
+  var vals={};var count=0;
+  if(opts.manufacturer!==undefined&&d.isValidField('u_manufacturer')){vals.u_manufacturer=(''+opts.manufacturer).trim().substring(0,80);count++;}
+  if(opts.category!==undefined&&d.isValidField('u_category')){vals.u_category=(''+opts.category).trim();count++;}
+  var warr=opts.warrantyEnd!==undefined?opts.warrantyEnd:opts.warrantyExpires;
+  if(warr!==undefined){
+   if(d.isValidField('u_warranty_end')){vals.u_warranty_end=(''+warr).trim().substring(0,10);count++;}
+   else if(d.isValidField('u_warranty_expires')){vals.u_warranty_expires=(''+warr).trim().substring(0,10);count++;}
+  }
+  if(opts.cmdbCi!==undefined&&d.isValidField('u_cmdb_ci')){vals.u_cmdb_ci=(''+opts.cmdbCi).trim();count++;}
+  if(opts.asset!==undefined&&d.isValidField('u_asset')){vals.u_asset=(''+opts.asset).trim();count++;}
+  if(count===0)return ''+deviceId;
+  if(d.isValidField('u_assignment_history')){
+   vals.u_assignment_history=new ElAssetCmdbSync().buildHistoryJson(d.getValue('u_assignment_history'),'metadata_update',vals);
+  }
+  return this._write7(deviceId,vals);
+ },
+ linkCmdbAsset:function(deviceId,cmdbCiId,assetId){
+  return this.updateMetadata(deviceId,{cmdbCi:cmdbCiId||'',asset:assetId||''});
+ },
+ type:'ElDeviceInventory'
+};]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 06:43:50</sys_created_on>
+        <sys_id>7f517f6747341f102c35dbe4116d436f</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElDeviceInventory</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_7f517f6747341f102c35dbe4116d436f</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:06:35</sys_updated_on>
+    </sys_script_include>
+</record_update>

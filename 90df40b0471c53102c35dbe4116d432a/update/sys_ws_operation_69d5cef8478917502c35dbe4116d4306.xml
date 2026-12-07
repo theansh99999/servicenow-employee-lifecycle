@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl/>
+        <http_method>POST</http_method>
+        <name>Sync or record external interview</name>
+        <operation_script><![CDATA[(function process(request, response) {
+    if (!gs.hasRole("x_1925675_employ_0.interview_integration") && !gs.hasRole("x_1925675_employ_0.hr") && !gs.hasRole("admin")) {
+        response.setStatus(403);
+        return { error: "forbidden_role_required" };
+    }
+    var body = (request.body && request.body.data) ? request.body.data : {};
+    var bridge = new ElExternalModuleBridge();
+    var hasWebhookFields = !!(body.meeting_url || body.external_interview_id || body.external_sync_status || body.outcome);
+    var res = (body.action == "sync" || !hasWebhookFields)
+        ? bridge.syncExternalInterview(body.interview_id)
+        : bridge.recordInterviewWebhook(body);
+    response.setStatus(res.code || 200);
+    return res;
+})(request, response);]]></operation_script>
+        <operation_uri>/api/x_1925675_employ_0/el_interview/sync</operation_uri>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/sync</relative_path>
+        <request_example/>
+        <requires_acl_authorization>false</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description/>
+        <support_trailing_slash>false</support_trailing_slash>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:06:24</sys_created_on>
+        <sys_id>69d5cef8478917502c35dbe4116d4306</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Sync or record external interview</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ws_operation_69d5cef8478917502c35dbe4116d4306</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:06:24</sys_updated_on>
+        <web_service_definition display_value="EL External Interview API">70d58ef8478917502c35dbe4116d43de</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>

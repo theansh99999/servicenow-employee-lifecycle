@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
     <sys_ui_page action="INSERT_OR_UPDATE">
         <category>general</category>
-        <client_script/>
+        <client_script><![CDATA[addLoadEvent(function(){
+document.querySelectorAll('select[data-val]').forEach(function(s){if(s.dataset.val)s.value=s.dataset.val;});document.querySelectorAll('.bulk-confirm').forEach(function(form){form.addEventListener('submit',function(event){var ids=Array.from(form.querySelectorAll('.bulk-recipient:checked')).map(function(x){return x.value;});if(!ids.length){event.preventDefault();alert('Choose at least one recipient.');return;}form.querySelector('[name=selected_ids]').value=ids.join(',');});});document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});
+});]]></client_script>
         <description/>
         <direct>false</direct>
         <endpoint>x_1925675_employ_0_el_hr.do</endpoint>
@@ -10,7 +12,7 @@
 <g:evaluate var="jvar_ctx" object="true">
     // EL demo HR console (Phases 3+4): assessment, interview, selection, offers with manager approval, joining confirmation,
     // select or reject with stage-specific simulated notification records. Demo-only.
-    var ctx = { bulk:"", roles: 0, total: 0, msg: "", err: "", bg: "#e6f4e6", isHr: false, isMgr: false, ctoken: "", n: 0, orows: "", ocount: 0, v0id: "", v0n: "", v1id: "", v1n: "", v2id: "", v2n: "", fixnote: "" };
+    var ctx = { bulk:"", roles: 0, total: 0, msg: "", err: "", bg: "#e6f4e6", isHr: false, isMgr: false, canManageJobs: false, tab: "pipeline", ctoken: "", n: 0, orows: "", ocount: 0, v0id: "", v0n: "", v1id: "", v1n: "", v2id: "", v2n: "", fixnote: "", jobRows: "", jobCount: 0, jEditId: "", jTitle: "", jDept: "", jLoc: "", jOpenings: "1", jEmpType: "full_time", jWorkMode: "hybrid", jExpLevel: "mid", jSalary: "", jSkills: "", jCloseDate: "", jDesc: "" };
     for (var k0 = 0; k0 &lt; 6; k0++) { var p0 = "a" + k0; ctx[p0+"id"]=""; ctx[p0+"c"]=""; ctx[p0+"j"]=""; ctx[p0+"s"]=""; ctx[p0+"sd"]=""; ctx[p0+"d"]=""; ctx[p0+"t"]=""; ctx[p0+"td"]=""; ctx[p0+"i"]=""; ctx[p0+"idn"]=""; }
 
 
@@ -142,7 +144,7 @@
     }
     // UPDATE offer {u_status} - issue the approved offer to the candidate. Call-site preconditions: HR role; status == approved.
     function authzSendOffer(off) {
-        var F = ["u_status"];
+        var F = ["u_status", "u_sent_on", "u_expires_on", "u_offer_pdf_attachment"];
         for (var i = 0; i &lt; F.length; i++) {
             var el = off.getElement(F[i]);
             if (el) { if (!el.canWrite()) { return false; } }
@@ -188,7 +190,7 @@
         n.u_type = type;
         n.u_recipient = recip;
         n.u_subject = subj;
-        n.u_body = body + " (Simulated demo notification - not sent.)";
+        n.u_body = body;
         // Bounded notification authority (demo; no email, simulated log only):
         // - Exact table: x_1925675_employ_0_notification_log. Nothing else is written.
         // - type is a fixed literal per call site; body comes from fixed templates.
@@ -305,7 +307,7 @@ ElBulkSelection.prototype = {
         if (!/^[a-f0-9]{32}$/.test(job)) { throw new Error('Choose a valid role.'); }
         var includeHistory=RP.getParameterValue('show_fixtures')=='1';
         var q=new GlideRecordSecure('x_1925675_employ_0_application');q.addQuery('u_job',job);q.addQuery('u_stage','applied');
-        if(search){var sq=q.addQuery('u_candidate.u_name','CONTAINS',search);sq.addOrCondition('u_candidate.u_email','CONTAINS',search);sq.addOrCondition('u_job.u_title','CONTAINS',search);}
+        if(search){var sq=q.addQuery('u_candidate.u_name','CONTAINS',search);sq.addOrCondition('u_candidate.u_email','CONTAINS',search);sq.addOrCondition('u_job.u_title','CONTAINS',search);sq.addOrCondition('u_resume_text','CONTAINS',search);}
         q.orderBy('sys_created_on');q.query();var eligible=[],skipped=[],policy=new ElBulkSelection();
         while(q.next()){
             var r=bulkRead(q.getUniqueValue());if(!r || (!includeHistory &amp;&amp; r.fixture)){continue;}
@@ -398,13 +400,71 @@ ElBulkSelection.prototype = {
     try {
         ctx.isHr = gs.getUser().hasRole("x_1925675_employ_0.hr") || gs.getUser().hasRole("admin");
         ctx.isMgr = gs.getUser().hasRole("x_1925675_employ_0.hr_manager");
+        ctx.canManageJobs = ctx.isHr || ctx.isMgr;
+        ctx.tab = ("" + RP.getParameterValue("tab")) == "jobs" ? "jobs" : "pipeline";
         var action = "" + RP.getParameterValue("sysparm_action");
         if (action == "") { var nt = GlideSecureRandomUtil.getSecureRandomString(32); gs.getSession().putClientData("el_hr_token", nt); ctx.ctoken = nt; }
         else { ctx.ctoken = "" + gs.getSession().getClientData("el_hr_token"); }
-        if (!ctx.isHr) {
+        if (!ctx.canManageJobs) {
             ctx.msg = "HR access only."; ctx.bg = "#f4e6e6";
         } else if (action != "" &amp;&amp; (!ctx.ctoken || ("" + RP.getParameterValue("el_token")) != ctx.ctoken)) {
             ctx.msg = "Session check failed. Reload the page and try again."; ctx.bg = "#f4e6e6";
+        } else if (action == "job_create" || action == "job_update" || action == "job_publish" || action == "job_close" || action == "job_reopen") {
+            ctx.tab = "jobs";
+            var jm = new ElJobManager();
+            var jId = "" + RP.getParameterValue("job_id");
+            if (action == "job_create") {
+                var jStatus = ("" + RP.getParameterValue("job_status")) == "published" ? "published" : "draft";
+                jm.createJob({
+                    title: "" + RP.getParameterValue("j_title"),
+                    department: "" + RP.getParameterValue("j_department"),
+                    location: "" + RP.getParameterValue("j_location"),
+                    openings: "" + RP.getParameterValue("j_openings"),
+                    employment_type: "" + RP.getParameterValue("j_employment_type"),
+                    work_mode: "" + RP.getParameterValue("j_work_mode"),
+                    experience_level: "" + RP.getParameterValue("j_experience_level"),
+                    salary_range: "" + RP.getParameterValue("j_salary_range"),
+                    skills: "" + RP.getParameterValue("j_skills"),
+                    closing_date: "" + RP.getParameterValue("j_closing_date"),
+                    description: "" + RP.getParameterValue("j_description"),
+                    status: jStatus
+                });
+                ctx.msg = jStatus == "published" ? "Job posting created and published to Careers." : "Job posting saved as draft.";
+            } else if (action == "job_update") {
+                jm.updateJob(jId, {
+                    title: "" + RP.getParameterValue("j_title"),
+                    department: "" + RP.getParameterValue("j_department"),
+                    location: "" + RP.getParameterValue("j_location"),
+                    openings: "" + RP.getParameterValue("j_openings"),
+                    employment_type: "" + RP.getParameterValue("j_employment_type"),
+                    work_mode: "" + RP.getParameterValue("j_work_mode"),
+                    experience_level: "" + RP.getParameterValue("j_experience_level"),
+                    salary_range: "" + RP.getParameterValue("j_salary_range"),
+                    skills: "" + RP.getParameterValue("j_skills"),
+                    closing_date: "" + RP.getParameterValue("j_closing_date"),
+                    description: "" + RP.getParameterValue("j_description")
+                });
+                ctx.msg = "Job posting updated.";
+            } else if (action == "job_publish") {
+                jm.publishJob(jId);
+                ctx.msg = "Job posting published to Careers.";
+            } else if (action == "job_close") {
+                jm.closeJob(jId);
+                ctx.msg = "Job posting closed. Existing in-flight applications remain active.";
+            } else if (action == "job_reopen") {
+                jm.reopenJob(jId);
+                ctx.msg = "Job posting reopened and published to Careers.";
+            }
+        } else if (action != "" &amp;&amp; !ctx.isHr) {
+            ctx.msg = "HR access only."; ctx.bg = "#f4e6e6";
+        } else if (action == "run_shortlist") {
+            var slAppId = "" + RP.getParameterValue("app_id");
+            var slRes = new ElExternalModuleBridge().triggerResumeShortlist(slAppId);
+            if (slRes.ok) {
+                ctx.msg = "AI Shortlist (" + (slRes.mode || "mock") + ") complete: score " + slRes.score + "/100 (" + slRes.recommendation + ").";
+            } else {
+                ctx.msg = "Shortlist could not run: " + slRes.error; ctx.bg = "#f4e6e6";
+            }
         } else if (action == "send_test") {
             var appId = "" + RP.getParameterValue("app_id");
             var app = new GlideRecord("x_1925675_employ_0_application");
@@ -551,13 +611,14 @@ ElBulkSelection.prototype = {
                 off5.u_application = aId5;
                 off5.u_amount = parseInt(amtRaw, 10);
                 off5.u_status = "draft";
+                off5.u_revision = 1;
                 var oNew = (off5.canCreate() &amp;&amp; authzCreateOffer(off5)) ? off5.insert() : "";
                 if (!oNew) { ctx.msg = "Could not create the offer."; ctx.bg = "#f4e6e6"; }
                 else {
                     if (!app5.canWrite() || !authzOfferAppUpdate(app5)) { ctx.msg = "Not permitted to update this application."; ctx.bg = "#f4e6e6"; }
                     else { app5.u_stage = "offer";
                         app5.u_status_detail = "Offer drafted - pending internal approval.";
-                        if (app5.update()) { ctx.msg = "Offer drafted (amount " + amtRaw + ", synthetic). Submit it for manager approval next."; }
+                        if (app5.update()) { ctx.msg = "Offer drafted (amount " + amtRaw + " INR/year). Submit it for manager approval next."; }
                         else { ctx.msg = "Could not update the application."; ctx.bg = "#f4e6e6"; }
                     }
                 }
@@ -577,7 +638,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                     off6.u_status = "pending_approval";
                     if (off6.update()) {
                         elNotify(aId6, "offer_submitted", EL_MGR_EMAIL, "Offer approval requested - " + elJobTitle(app6),
-                            "Please review the draft offer of " + ("" + off6.u_amount) + " (synthetic amount) for candidate " + elCandName(app6) + " - " + elJobTitle(app6) + ". Approve or reject on the HR console: x_1925675_employ_0_el_hr.do");
+                            "Please review the draft offer of " + ("" + off6.u_amount) + " INR/year for candidate " + elCandName(app6) + " - " + elJobTitle(app6) + ". Approve or reject on the HR console: x_1925675_employ_0_el_hr.do");
                         ctx.msg = "Offer submitted for manager approval.";
                     } else { ctx.msg = "Could not update the offer."; ctx.bg = "#f4e6e6"; }
                 }
@@ -601,7 +662,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                     if (off7.update()) {
                         if (action == "approve_offer") {
                             elNotify(aId7, "offer_approved", EL_HR_EMAIL, "Offer approved - " + elJobTitle(app7),
-                                "The offer of " + ("" + off7.u_amount) + " (synthetic) for candidate " + elCandName(app7) + " - " + elJobTitle(app7) + " was approved by the HR manager. Send it to the candidate from the HR console.");
+                                "The offer of " + ("" + off7.u_amount) + " INR/year for candidate " + elCandName(app7) + " - " + elJobTitle(app7) + " was approved by the HR manager. Send it to the candidate from the HR console.");
                             ctx.msg = "Offer approved.";
                         } else {
                             elNotify(aId7, "offer_approval_rejected", EL_HR_EMAIL, "Offer approval rejected - " + elJobTitle(app7),
@@ -619,13 +680,40 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
             else if (("" + off8.u_status) != "approved") { ctx.msg = "Only an approved offer can be sent to the candidate."; ctx.bg = "#f4e6e6"; }
             else {
                 if (!off8.canWrite() || !authzSendOffer(off8)) { ctx.msg = "Not permitted to update this offer."; ctx.bg = "#f4e6e6"; }
-                else { off8.u_status = "sent";
-                    if (off8.update()) {
-                        elNotify(aId8, "offer_sent", elCandEmail(app8), "Your offer - " + elJobTitle(app8),
-                            "Good news: your offer for " + elJobTitle(app8) + " is ready. View the details and accept or decline on your status page: x_1925675_employ_0_el_status.do");
-                        ctx.msg = "Offer sent to the candidate (simulated notification).";
-                    } else { ctx.msg = "Could not update the offer."; ctx.bg = "#f4e6e6"; }
+                else {
+                    var exD8 = new GlideDateTime(); exD8.addDaysUTC(new ElOfferExpiry().validityDays());
+                    var pdf8 = "";
+                    try { pdf8 = new ElOfferDocument().generate("" + off8.sys_id, exD8.getValue()); }
+                    catch (pdfErr) { ctx.msg = "The offer letter could not be generated, so the offer was not sent. Try again."; ctx.bg = "#f4e6e6"; }
+                    if (pdf8 != "") {
+                        off8.u_status = "sent";
+                        off8.u_sent_on = new GlideDateTime();
+                        off8.u_expires_on = exD8;
+                        off8.u_offer_pdf_attachment = pdf8;
+                        if (off8.update()) {
+                            elNotify(aId8, "offer_sent", elCandEmail(app8), "Your offer - " + elJobTitle(app8),
+                                "Good news: your offer for " + elJobTitle(app8) + " is ready with the offer letter. View the details and accept or decline on your status page by " + exD8.getValue().substring(0,10) + ": x_1925675_employ_0_el_status.do");
+                            ctx.msg = "Offer sent to the candidate with the offer letter. It expires on " + exD8.getValue().substring(0,10) + ".";
+                        } else { ctx.msg = "Could not update the offer."; ctx.bg = "#f4e6e6"; }
+                    }
                 }
+            }
+        } else if (action == "extend_offer") {
+            var aIdE = "" + RP.getParameterValue("app_id");
+            var daysE = parseInt("" + RP.getParameterValue("days"), 10);
+            var reasonE = ("" + RP.getParameterValue("reason")).substring(0, 300);
+            var appE = new GlideRecord("x_1925675_employ_0_application");
+            var offE = elLatestOffer(aIdE);
+            if (!ctx.isMgr) { ctx.msg = "Only the HR manager can extend an offer."; ctx.bg = "#f4e6e6"; }
+            else if (!appE.get(aIdE) || !offE) { ctx.msg = "Offer not found."; ctx.bg = "#f4e6e6"; }
+            else if (("" + offE.u_status) != "expired") { ctx.msg = "Only an expired offer can be extended."; ctx.bg = "#f4e6e6"; }
+            else {
+                try {
+                    var newExp = new ElOfferExpiry().extend("" + offE.sys_id, daysE, reasonE);
+                    elNotify(aIdE, "offer_extended", elCandEmail(appE), "Your offer was extended - " + elJobTitle(appE),
+                        "Good news: your offer for " + elJobTitle(appE) + " is open again and valid until " + newExp.substring(0,10) + ". Respond on your status page: x_1925675_employ_0_el_status.do");
+                    ctx.msg = "Offer extended until " + newExp.substring(0,10) + ".";
+                } catch (extErr) { ctx.msg = "" + extErr; ctx.bg = "#f4e6e6"; }
             }
         } else if (action == "plan_joining") {
             var paId=""+RP.getParameterValue("app_id"), pd=""+(RP.getParameterValue("joining_date") || "");
@@ -724,7 +812,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
             if(view=="closed"){qa.addQuery("u_stage","IN","rejected,offboarded");}
             if(/^(applied|test|interview|offer|joined|offboarding|offboarded|rejected)$/.test(filterStage)){qa.addQuery("u_stage",filterStage);}
             if(/^[a-f0-9]{32}$/.test(filterJob)){qa.addQuery("u_job",filterJob);}
-            if(search){var sq=qa.addQuery("u_candidate.u_name","CONTAINS",search);sq.addOrCondition("u_candidate.u_email","CONTAINS",search);sq.addOrCondition("u_job.u_title","CONTAINS",search);}
+            if(search){var sq=qa.addQuery("u_candidate.u_name","CONTAINS",search);sq.addOrCondition("u_candidate.u_email","CONTAINS",search);sq.addOrCondition("u_job.u_title","CONTAINS",search);sq.addOrCondition("u_resume_text","CONTAINS",search);}
             qa.orderByDesc("sys_created_on"); qa.query();
             var idx = 0;
             var groups = {}, gorder = [];
@@ -745,6 +833,10 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                 var stage = "" + qa.u_stage;
                 var sd = "" + qa.getDisplayValue("u_stage");
                 var det = "" + qa.u_status_detail;
+                var slScore = qa.isValidField("u_shortlist_score") ? parseInt("" + (qa.getValue("u_shortlist_score") || "0"), 10) : 0;
+                var slRec = qa.isValidField("u_shortlist_status") ? ("" + (qa.getValue("u_shortlist_status") || "")) : "";
+                if (!slRec &amp;&amp; qa.isValidField("u_shortlist_recommendation")) { slRec = "" + (qa.getValue("u_shortlist_recommendation") || ""); }
+                var slBadge = (slScore &gt; 0 || (slRec &amp;&amp; slRec != "none")) ? ('&lt;div style="margin-top:4px"&gt;' + ux.pill(slRec || "yes", "AI Shortlist: " + (slScore &gt; 0 ? slScore + "/100 " : "") + (slRec ? "(" + slRec + ")" : "")) + '&lt;/div&gt;') : "";
                 var stageOff = elLatestOffer(aid);
                 if (stageOff &amp;&amp; stage=="offer") { det="Offer "+(""+stageOff.u_status)+"."; }
                 var selr = "" + qa.u_selection_reason;
@@ -770,7 +862,9 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                 var H = '&lt;input type="hidden" name="el_token" value="' + esc(ctx.ctoken) + '"/&gt;'
                     + '&lt;input type="hidden" name="app_id" value="' + esc(aid) + '"/&gt;';
                 if (stage == "applied") {
-                    acts += F + '&lt;input type="hidden" name="sysparm_action" value="send_test"/&gt;' + H
+                    acts += F + '&lt;input type="hidden" name="sysparm_action" value="run_shortlist"/&gt;' + H
+                        + '&lt;button type="submit" class="secondary btn-sm"&gt;Run AI Shortlist (Mock)&lt;/button&gt;&lt;/form&gt;'
+                        + F + '&lt;input type="hidden" name="sysparm_action" value="send_test"/&gt;' + H
                         + '&lt;input type="submit" value="Send assessment"/&gt;&lt;/form&gt;'
                         + F + '&lt;input type="hidden" name="sysparm_action" value="reject"/&gt;' + H
                         + '&lt;input type="hidden" name="rstage" value="applied"/&gt;'
@@ -809,7 +903,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                 // EL_PHASE7_RECORD_LINK: native secured record exposes the explicit HR Offboard action after joining.
                 acts += '&lt;a href="x_1925675_employ_0_el_hr.do?application=' + esc(aid) + '"&gt;Candidate profile' + (stage == "joined" ? " / EL Offboard" : "") + '&lt;/a&gt;';
                 grp.rows += "&lt;tr&gt;&lt;td&gt;" + esc(cname) + "&lt;/td&gt;&lt;td&gt;" + esc(jtitle) + "&lt;/td&gt;&lt;td&gt;" + scell
-                    + "&lt;/td&gt;&lt;td&gt;" + esc(det) + "&lt;/td&gt;&lt;td&gt;" + tcell + "&lt;/td&gt;&lt;td&gt;" + icell
+                    + "&lt;/td&gt;&lt;td&gt;" + esc(det) + slBadge + "&lt;/td&gt;&lt;td&gt;" + tcell + "&lt;/td&gt;&lt;td&gt;" + icell
                     + "&lt;/td&gt;&lt;td&gt;" + acts + "&lt;/td&gt;&lt;/tr&gt;";
             }
             gorder.sort(function(a, b) { var x = groups[a].title.toLowerCase(), y = groups[b].title.toLowerCase(); return x &lt; y ? -1 : (x &gt; y ? 1 : 0); });
@@ -828,7 +922,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                         + '&lt;input type="submit" value="Preview assessment recipients"/&gt;&lt;/form&gt;';
                 } else { gh += '&lt;span class="el-hint" style="margin:0;"&gt;No Applied candidates to send to&lt;/span&gt;'; }
                 gh += '&lt;/div&gt;';
-                rows += '&lt;div class="el-panel el-group"&gt;' + gh + '&lt;table class="el-table"&gt;&lt;tr&gt;&lt;th&gt;Candidate&lt;/th&gt;&lt;th&gt;Job&lt;/th&gt;&lt;th&gt;Stage&lt;/th&gt;&lt;th&gt;Status detail&lt;/th&gt;&lt;th&gt;Assessment&lt;/th&gt;&lt;th&gt;Interview&lt;/th&gt;&lt;th&gt;Actions&lt;/th&gt;&lt;/tr&gt;' + g.rows + '&lt;/table&gt;&lt;/div&gt;';
+                rows += '&lt;div class="el-panel el-group"&gt;' + gh + '&lt;div class="table-wrap"&gt;&lt;table class="el-table"&gt;&lt;tr&gt;&lt;th&gt;Candidate&lt;/th&gt;&lt;th&gt;Job&lt;/th&gt;&lt;th&gt;Stage&lt;/th&gt;&lt;th&gt;Status detail&lt;/th&gt;&lt;th&gt;Assessment&lt;/th&gt;&lt;th&gt;Interview&lt;/th&gt;&lt;th&gt;Actions&lt;/th&gt;&lt;/tr&gt;' + g.rows + '&lt;/table&gt;&lt;/div&gt;&lt;/div&gt;';
             }
             ctx.roles = "" + gorder.length;
             ctx.rows = rows;
@@ -856,6 +950,9 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                     if(fstage=="offboarded"){fdetail="Offboarding complete. All device-ledger returns recorded.";}
                     ctx.focus='&lt;section class="card"&gt;&lt;p class="eyebrow"&gt;Candidate profile · '+focusId.substring(0,8)+'&lt;/p&gt;&lt;h1&gt;'+esc(fn)+'&lt;/h1&gt;&lt;p class="subtitle"&gt;'+esc(ft)+'&lt;/p&gt;'+ux.timeline(fstage)+'&lt;div class="detail-grid"&gt;&lt;div&gt;&lt;h2&gt;Profile&lt;/h2&gt;&lt;dl&gt;&lt;dt&gt;Email&lt;/dt&gt;&lt;dd&gt;'+esc(fc.getValue("u_email"))+'&lt;/dd&gt;&lt;dt&gt;Phone&lt;/dt&gt;&lt;dd&gt;'+esc(fc.getValue("u_phone") || "Not provided")+'&lt;/dd&gt;&lt;dt&gt;Applied&lt;/dt&gt;&lt;dd&gt;'+esc(fa.getValue("sys_created_on"))+' UTC&lt;/dd&gt;&lt;dt&gt;Current status&lt;/dt&gt;&lt;dd&gt;'+esc(fdetail)+'&lt;/dd&gt;&lt;/dl&gt;';
                     var resumes=new GlideSysAttachment().getAttachments("x_1925675_employ_0_application",focusId);while(resumes.next()){ctx.focus+='&lt;a class="button secondary" href="sys_attachment.do?sys_id='+resumes.getUniqueValue()+'"&gt;Download '+esc(resumes.getValue("file_name"))+'&lt;/a&gt;';}
+                    var rstat=""+fa.getValue("u_resume_extraction_status"),rtext=""+fa.getValue("u_resume_text"),rerr=""+fa.getValue("u_resume_extraction_error");
+                    if(rstat &amp;&amp; rstat!="null"){ctx.focus+='&lt;p class="muted" style="margin-top:8px"&gt;Resume extraction: '+esc(rstat)+(rerr &amp;&amp; rerr!="null"?' - '+esc(rerr):'')+'&lt;/p&gt;';}
+                    if(rtext &amp;&amp; rtext!="null"){ctx.focus+='&lt;pre style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;padding:10px;max-height:220px;overflow:auto;font-size:12px"&gt;'+esc(rtext.length&gt;1500?rtext.substring(0,1500)+'...':rtext)+'&lt;/pre&gt;';}
                     ctx.focus+='&lt;/div&gt;&lt;div&gt;&lt;h2&gt;Hiring history&lt;/h2&gt;&lt;ul class="history"&gt;';
                     var fx=new GlideRecordSecure("x_1925675_employ_0_test_result");fx.addQuery("u_application",focusId);fx.orderByDesc("sys_created_on");fx.query();while(fx.next()){ctx.focus+='&lt;li&gt;&lt;strong&gt;Assessment: '+esc(fx.getValue("u_status"))+' · '+esc(fx.getValue("u_score"))+'%&lt;/strong&gt;&lt;br/&gt;&lt;span class="muted"&gt;'+esc(fx.getValue("u_completed_at") || fx.getValue("sys_created_on"))+' UTC&lt;/span&gt;&lt;/li&gt;';}
                     var fi=new GlideRecordSecure("x_1925675_employ_0_interview");fi.addQuery("u_application",focusId);fi.orderByDesc("sys_created_on");fi.query();while(fi.next()){ctx.focus+='&lt;li&gt;&lt;strong&gt;Interview: '+esc(fi.getValue("u_outcome"))+'&lt;/strong&gt;&lt;br/&gt;'+esc(fi.getValue("u_scheduled_at") || "Time not recorded")+' UTC&lt;br/&gt;'+esc(fi.getValue("u_feedback_notes") || "Feedback pending")+'&lt;/li&gt;';}
@@ -870,7 +967,7 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
             var qo = new GlideRecordSecure("x_1925675_employ_0_application");
             qo.addQuery("u_stage", "IN", "interview,offer,joined,rejected");
             if(/^(applied|test|interview|offer|joined|offboarding|offboarded|rejected)$/.test(filterStage)){qo.addQuery("u_stage",filterStage);}
-            if(search){var oq=qo.addQuery("u_candidate.u_name","CONTAINS",search);oq.addOrCondition("u_candidate.u_email","CONTAINS",search);oq.addOrCondition("u_job.u_title","CONTAINS",search);}
+            if(search){var oq=qo.addQuery("u_candidate.u_name","CONTAINS",search);oq.addOrCondition("u_candidate.u_email","CONTAINS",search);oq.addOrCondition("u_job.u_title","CONTAINS",search);oq.addOrCondition("u_resume_text","CONTAINS",search);}
             if(/^[a-f0-9]{32}$/.test(filterJob)){qo.addQuery("u_job",filterJob);}
             if(view=="closed"){qo.addQuery("u_stage","IN","rejected,offboarded");}
             if(view=="active"){qo.addQuery("u_stage","NOT IN","rejected,offboarded");}
@@ -897,11 +994,14 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                 if (!off) {
                     odisp = "selected - no offer yet";
                     oacts += F2 + '&lt;input type="hidden" name="sysparm_action" value="create_offer"/&gt;' + H2
-                        + 'Amount (INR/year, synthetic): &lt;input type="text" name="amount" size="10" value="90000"/&gt;'
+                        + 'Amount (INR/year): &lt;input type="text" name="amount" size="10" value="90000"/&gt;'
                         + '&lt;input type="submit" value="Create offer"/&gt;&lt;/form&gt;';
                 } else {
                     var os = "" + off.u_status;
+                    if (os == "sent" &amp;&amp; new ElOfferExpiry().markIfExpired("" + off.sys_id)) { os = "expired"; }
                     odisp = os + " | INR/year " + ("" + off.u_amount);
+                    if (("" + off.u_offer_reference) != "") { odisp = ("" + off.u_offer_reference) + " | " + odisp; }
+                    if (os == "sent" &amp;&amp; ("" + off.u_expires_on) != "") { odisp += " | valid until " + ("" + off.u_expires_on).substring(0,10); }
                     if (os == "draft" || os == "approval_rejected") {
                         if (os == "approval_rejected") { odisp += " | manager note: " + ("" + off.u_approval_note); }
                         oacts += F2 + '&lt;input type="hidden" name="sysparm_action" value="submit_offer"/&gt;' + H2
@@ -934,6 +1034,13 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
                                 + '&lt;label&gt;&lt;input type="checkbox" name="actual_confirmed" value="yes" required="required"/&gt; Actual start verified&lt;/label&gt;'
                                 + '&lt;input type="submit" value="Confirm actual joining"/&gt;&lt;/form&gt;';
                         }
+                    } else if (os == "expired") {
+                        odisp += " | expired " + ("" + off.u_expires_on).substring(0,10);
+                        if (ctx.isMgr) {
+                            oacts += F2 + '&lt;input type="hidden" name="sysparm_action" value="extend_offer"/&gt;' + H2
+                                + 'Extend by &lt;input type="text" name="days" size="2" value="7"/&gt; day(s). Reason: &lt;input type="text" name="reason" size="24" value=""/&gt;'
+                                + '&lt;input type="submit" value="Extend offer validity"/&gt;&lt;/form&gt;';
+                        } else { oacts = "Expired. The HR manager can extend it."; }
                     } else if (os == "declined") {
                         odisp += " | candidate note: " + ("" + off.u_response_note);
                         if (ostage != "rejected") {
@@ -956,6 +1063,62 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
             ctx.orows = orows;
             ctx.ocount = ocount;
         }
+        if (ctx.canManageJobs &amp;&amp; ctx.tab == "jobs") {
+            var uxj = new ElExperience();
+            var jmList = new ElJobManager();
+            var editId = "" + RP.getParameterValue("edit_job");
+            if (/^[a-f0-9]{32}$/.test(editId)) {
+                try {
+                    var ej = jmList.getJob(editId);
+                    ctx.jEditId = ej.sys_id;
+                    ctx.jTitle = ej.u_title;
+                    ctx.jDept = ej.u_department;
+                    ctx.jLoc = ej.u_location;
+                    ctx.jOpenings = "" + (ej.u_openings || 1);
+                    ctx.jEmpType = ej.u_employment_type || "full_time";
+                    ctx.jWorkMode = ej.u_work_mode || "hybrid";
+                    ctx.jExpLevel = ej.u_experience_level || "mid";
+                    ctx.jSalary = ej.u_salary_range || "";
+                    ctx.jSkills = ej.u_skills || "";
+                    ctx.jCloseDate = ej.u_closing_date || "";
+                    ctx.jDesc = ej.u_description || "";
+                } catch (eEdit) {}
+            }
+            var allJobs = jmList.listJobs({ status: "all" });
+            ctx.jobCount = allJobs.length;
+            var jRowsHtml = "";
+            for (var ji = 0; ji &lt; allJobs.length; ji++) {
+                var jb = allJobs[ji];
+                var jid2 = uxj.esc(jb.sys_id);
+                var st2 = jb.u_status || "draft";
+                var metaParts = [];
+                if (jb.u_employment_type) metaParts.push(uxj.esc(jb.u_employment_type.replace("_", " ")));
+                if (jb.u_work_mode) metaParts.push(uxj.esc(jb.u_work_mode));
+                if (jb.u_experience_level) metaParts.push(uxj.esc(jb.u_experience_level));
+                if (jb.u_salary_range) metaParts.push(uxj.esc(jb.u_salary_range));
+                var jActs = '&lt;div class="inline-actions"&gt;'
+                    + '&lt;a class="button secondary btn-sm" href="x_1925675_employ_0_el_hr.do?tab=jobs&amp;amp;edit_job=' + jid2 + '"&gt;Edit&lt;/a&gt;';
+                var JF = '&lt;form method="post" action="x_1925675_employ_0_el_hr.do?tab=jobs" style="margin:0;"&gt;'
+                    + '&lt;input type="hidden" name="el_token" value="' + uxj.esc(ctx.ctoken) + '"/&gt;'
+                    + '&lt;input type="hidden" name="job_id" value="' + jid2 + '"/&gt;';
+                if (st2 == "draft") {
+                    jActs += JF + '&lt;button type="submit" class="btn-sm" name="sysparm_action" value="job_publish"&gt;Publish&lt;/button&gt;&lt;/form&gt;';
+                } else if (st2 == "published") {
+                    jActs += JF + '&lt;button type="submit" class="secondary btn-sm" name="sysparm_action" value="job_close"&gt;Close&lt;/button&gt;&lt;/form&gt;';
+                } else if (st2 == "closed") {
+                    jActs += JF + '&lt;button type="submit" class="btn-sm" name="sysparm_action" value="job_reopen"&gt;Reopen&lt;/button&gt;&lt;/form&gt;';
+                }
+                jActs += '&lt;/div&gt;';
+                jRowsHtml += '&lt;tr&gt;&lt;td&gt;' + uxj.esc(jb.u_title) + (jb.u_skills ? '&lt;small&gt;' + uxj.esc(jb.u_skills) + '&lt;/small&gt;' : '') + '&lt;/td&gt;'
+                    + '&lt;td&gt;' + uxj.esc(jb.u_department) + '&lt;small&gt;' + uxj.esc(jb.u_location) + '&lt;/small&gt;&lt;/td&gt;'
+                    + '&lt;td&gt;' + (metaParts.length ? metaParts.join(' · ') : '-') + (jb.u_closing_date ? '&lt;small&gt;Closes ' + uxj.esc(jb.u_closing_date) + '&lt;/small&gt;' : '') + '&lt;/td&gt;'
+                    + '&lt;td&gt;' + jb.u_openings + '&lt;/td&gt;'
+                    + '&lt;td&gt;' + uxj.pill(st2, st2.charAt(0).toUpperCase() + st2.substring(1)) + '&lt;/td&gt;'
+                    + '&lt;td&gt;' + jActs + '&lt;/td&gt;&lt;/tr&gt;';
+            }
+            if (!jRowsHtml) { jRowsHtml = '&lt;tr&gt;&lt;td colspan="6" class="empty"&gt;No job postings yet. Create your first posting above.&lt;/td&gt;&lt;/tr&gt;'; }
+            ctx.jobRows = jRowsHtml;
+        }
     } catch (eTop) { ctx.msg = (""+(eTop.message || eTop)); ctx.bg="#f4e6e6"; }
     ctx.msg=new ElExperience().clean(ctx.msg);ctx;
 </g:evaluate>
@@ -966,16 +1129,89 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
 <g:no_escape>${jvar_ui.css}</g:no_escape></head>
 <body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape>
 
-<div class="el-wrap"><div class="page-heading"><div><p class="eyebrow">Talent workspace</p><h1>Recruitment pipeline</h1><p class="subtitle">Find the right people. Keep every next step in view.</p></div><a class="button secondary" href="x_1925675_employ_0_el_dashboard.do">View overview</a></div>
-<p class="el-links"><a href="x_1925675_employ_0_el_dashboard.do">HR / IT dashboard</a></p>
+<div class="el-wrap"><div class="page-heading"><div><p class="eyebrow">Talent workspace</p><h1>Recruitment pipeline</h1><p class="subtitle">Find the right people. Keep every next step in view.</p></div><div class="inline-actions"><a class="button secondary" href="x_1925675_employ_0_el_careers.do">View Careers</a><a class="button secondary" href="x_1925675_employ_0_el_dashboard.do">View overview</a></div></div>
+<j:if test="${jvar_ctx.canManageJobs}">
+<div class="el-tabs" role="tablist">
+  <j:if test="${jvar_ctx.tab == 'pipeline'}">
+    <a class="el-tab active" href="x_1925675_employ_0_el_hr.do?tab=pipeline">Recruitment pipeline</a>
+    <a class="el-tab" href="x_1925675_employ_0_el_hr.do?tab=jobs">Job postings</a>
+  </j:if>
+  <j:if test="${jvar_ctx.tab == 'jobs'}">
+    <a class="el-tab" href="x_1925675_employ_0_el_hr.do?tab=pipeline">Recruitment pipeline</a>
+    <a class="el-tab active" href="x_1925675_employ_0_el_hr.do?tab=jobs">Job postings</a>
+  </j:if>
+</div>
+</j:if>
 <p class="el-banner el-note">Notifications are recorded in the activity log. No emails are sent.</p>
 <j:if test="${jvar_ctx.err != ''}">
   <p class="el-banner el-err">Page error: ${jvar_ctx.err}</p>
 </j:if>
 <j:if test="${jvar_ctx.msg != ''}">
-  <p class="el-banner" style="color:#1f2933;background:${jvar_ctx.bg};">${jvar_ctx.msg}</p>
+  <j:if test="${jvar_ctx.bg == '#f4e6e6'}"><p class="el-banner el-err">${jvar_ctx.msg}</p></j:if>
+  <j:if test="${jvar_ctx.bg != '#f4e6e6'}"><p class="el-banner">${jvar_ctx.msg}</p></j:if>
 </j:if>
-<j:if test="${jvar_ctx.isHr}">
+<j:if test="${jvar_ctx.canManageJobs}"><j:if test="${jvar_ctx.tab == 'jobs'}">
+<section class="card">
+  <div class="el-group-head">
+    <div>
+      <h2><j:if test="${jvar_ctx.jEditId != ''}">Edit job posting</j:if><j:if test="${jvar_ctx.jEditId == ''}">Create job posting</j:if></h2>
+      <p class="subtitle">Published postings with openings &gt; 0 appear immediately on the public Careers portal.</p>
+    </div>
+    <j:if test="${jvar_ctx.jEditId != ''}"><a class="button secondary btn-sm" href="x_1925675_employ_0_el_hr.do?tab=jobs">Cancel edit</a></j:if>
+  </div>
+  <form method="post" action="x_1925675_employ_0_el_hr.do?tab=jobs">
+    <input type="hidden" name="el_token" value="${jvar_ctx.ctoken}"/>
+    <j:if test="${jvar_ctx.jEditId != ''}"><input type="hidden" name="job_id" value="${jvar_ctx.jEditId}"/></j:if>
+    <div class="form-grid">
+      <label>Job title<input type="text" name="j_title" required="required" minlength="3" maxlength="160" value="${jvar_ctx.jTitle}" placeholder="e.g. Senior ServiceNow Developer"/></label>
+      <label>Department<input type="text" name="j_department" required="required" maxlength="100" value="${jvar_ctx.jDept}" placeholder="e.g. Engineering"/></label>
+      <label>Location<input type="text" name="j_location" required="required" maxlength="100" value="${jvar_ctx.jLoc}" placeholder="e.g. Bengaluru / Remote"/></label>
+      <label>Openings<input type="number" name="j_openings" required="required" min="1" max="999" value="${jvar_ctx.jOpenings}"/></label>
+      <label>Employment type<select name="j_employment_type" data-val="${jvar_ctx.jEmpType}">
+        <option value="full_time">Full-Time</option>
+        <option value="part_time">Part-Time</option>
+        <option value="contract">Contract</option>
+        <option value="internship">Internship</option>
+      </select></label>
+      <label>Work mode<select name="j_work_mode" data-val="${jvar_ctx.jWorkMode}">
+        <option value="hybrid">Hybrid</option>
+        <option value="onsite">On-Site</option>
+        <option value="remote">Remote</option>
+      </select></label>
+      <label>Experience level<select name="j_experience_level" data-val="${jvar_ctx.jExpLevel}">
+        <option value="entry">Entry Level (0-2 yrs)</option>
+        <option value="mid">Mid Level (2-5 yrs)</option>
+        <option value="senior">Senior (5-8 yrs)</option>
+        <option value="lead">Lead / Principal (8+ yrs)</option>
+        <option value="executive">Director / Executive</option>
+      </select></label>
+      <label>Salary range<input type="text" name="j_salary_range" maxlength="100" value="${jvar_ctx.jSalary}" placeholder="e.g. INR 18L - 26L / year"/></label>
+      <label>Skills (comma-separated)<input type="text" name="j_skills" maxlength="300" value="${jvar_ctx.jSkills}" placeholder="e.g. ServiceNow, JavaScript, REST APIs"/></label>
+      <label>Closing date<input type="date" name="j_closing_date" value="${jvar_ctx.jCloseDate}"/></label>
+      <label class="full">Role description<textarea name="j_description" required="required" rows="4" placeholder="Responsibilities, qualifications, and team overview...">${jvar_ctx.jDesc}</textarea></label>
+    </div>
+    <div class="inline-actions">
+      <j:if test="${jvar_ctx.jEditId == ''}">
+        <button type="submit" name="sysparm_action" value="job_create" onclick="this.form.job_status.value='published'">Publish immediately</button>
+        <button type="submit" class="secondary" name="sysparm_action" value="job_create" onclick="this.form.job_status.value='draft'">Save as draft</button>
+        <input type="hidden" name="job_status" value="draft"/>
+      </j:if>
+      <j:if test="${jvar_ctx.jEditId != ''}">
+        <button type="submit" name="sysparm_action" value="job_update">Save changes</button>
+      </j:if>
+    </div>
+  </form>
+</section>
+<section class="card">
+  <h2>All job postings (${jvar_ctx.jobCount})</h2>
+  <p class="subtitle">Closing a job hides it from Careers while preserving all existing in-flight applications.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Role</th><th>Department &amp; Location</th><th>Details</th><th>Openings</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody><g:no_escape>${jvar_ctx.jobRows}</g:no_escape></tbody>
+  </table></div>
+</section>
+</j:if></j:if>
+<j:if test="${jvar_ctx.isHr}"><j:if test="${jvar_ctx.tab != 'jobs'}">
 <j:if test="${jvar_ctx.total > 0}"><p class="el-count">${jvar_ctx.total} matching application(s) across ${jvar_ctx.roles} job role(s) - showing ${jvar_ctx.n} on this page.</p></j:if><j:if test="${jvar_ctx.total == 0}"><p class="el-count">Showing ${jvar_ctx.n} application(s) across ${jvar_ctx.roles} job role(s).</p></j:if><p class="el-count"><g:no_escape>${jvar_ctx.fixnote}</g:no_escape></p>
 <g:no_escape>${jvar_ctx.bulk}</g:no_escape><g:no_escape>${jvar_ctx.focus}</g:no_escape><g:no_escape>${jvar_ctx.filters}</g:no_escape><g:no_escape>${jvar_ctx.pagination}</g:no_escape><g:no_escape>${jvar_ctx.rows}</g:no_escape><g:no_escape>${jvar_ctx.pagination}</g:no_escape>
 <j:if test="${jvar_ctx.n == 0}"><div class="el-panel"><p>No applications to show.</p></div></j:if>
@@ -986,18 +1222,19 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
   <p>No offers yet. Offers appear here once a candidate is selected.</p>
 </j:if>
 <j:if test="${jvar_ctx.ocount &gt; 0}">
-<table class="el-table">
+<div class="table-wrap"><table class="el-table">
 <tr><th>Candidate</th><th>Job</th><th>Offer</th><th>Actions</th></tr>
 <g:no_escape>${jvar_ctx.orows}</g:no_escape>
-</table>
+</table></div>
 </j:if>
 </div>
 </j:if>
-<p class="el-links"><a href="x_1925675_employ_0_el_onboarding.do">Onboarding and IT readiness</a><br/><a href="x_1925675_employ_0_el_exit.do">Exit and device recovery</a></p>
+<p class="el-links"><a href="x_1925675_employ_0_el_onboarding.do">Onboarding and IT readiness</a><br/><a href="x_1925675_employ_0_el_exit.do">Exit and device recovery</a></p></j:if>
 </div>
-<g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll('.bulk-confirm').forEach(function(form){form.addEventListener('submit',function(event){var ids=Array.from(form.querySelectorAll('.bulk-recipient:checked')).map(function(x){return x.value;});if(!ids.length){event.preventDefault();alert('Choose at least one recipient.');return;}form.querySelector('[name=selected_ids]').value=ids.join(',');});});document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
+<g:no_escape>${jvar_ui.footer}</g:no_escape></div></body>
 </html>
 </j:jelly>
+
 
 ]]></html>
         <name>el_hr</name>
@@ -1006,13 +1243,13 @@ amtRaw6, 10) &lt;= 0)) { ctx.msg = "Amount must be a positive whole number."; ct
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 07:08:31</sys_created_on>
         <sys_id>bdf034b4475093102c35dbe4116d43bf</sys_id>
-        <sys_mod_count>46</sys_mod_count>
+        <sys_mod_count>55</sys_mod_count>
         <sys_name>el_hr</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_bdf034b4475093102c35dbe4116d43bf</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-03 03:49:03</sys_updated_on>
+        <sys_updated_on>2026-12-07 00:45:28</sys_updated_on>
     </sys_ui_page>
 </record_update>

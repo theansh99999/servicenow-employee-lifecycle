@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_properties">
+    <sys_properties action="INSERT_OR_UPDATE">
+        <choices/>
+        <description>EL external module toggle: mock = deterministic placeholder scoring; rest = external Resume Shortlisting REST endpoint</description>
+        <ignore_cache>false</ignore_cache>
+        <is_private>false</is_private>
+        <name>x_1925675_employ_0.shortlist.mode</name>
+        <read_roles/>
+        <suffix>shortlist.mode</suffix>
+        <sys_class_name>sys_properties</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:05:10</sys_created_on>
+        <sys_id>0b8586b8478917502c35dbe4116d43d5</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_1925675_employ_0.shortlist.mode</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_properties_0b8586b8478917502c35dbe4116d43d5</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:05:10</sys_updated_on>
+        <type>string</type>
+        <value>mock</value>
+        <write_roles/>
+    </sys_properties>
+    <sys_translated_text action="delete_multiple" query="documentkey=0b8586b8478917502c35dbe4116d43d5"/>
+</record_update>

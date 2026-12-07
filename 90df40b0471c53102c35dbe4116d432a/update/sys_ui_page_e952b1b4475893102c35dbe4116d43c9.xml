@@ -8,7 +8,7 @@
         <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
 <j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide">
 <g:evaluate var="jvar_c" object="true">
-var c={allowed:false,rows:"",msg:"",token:""};
+var c={allowed:false,rows:"",msg:"",err:false,token:""};
 try{
 var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr');
 var it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
@@ -22,8 +22,8 @@ if(action=='complete'||action=='close'){
  gs.getSession().putClientData('el_exit_csrf','');
  if(!token||token!=''+RP.getParameterValue('el_token'))throw new Error('Expired form. Refresh and try again.');
  if(!hr&amp;&amp;!it)throw new Error('HR or IT required');
- if(action=='complete'){new ElExitDemo().complete(''+RP.getParameterValue('task_id'),''+RP.getParameterValue('evidence'));c.msg='Exit task completed. No real access was changed.';}else{if(!hr)throw new Error('HR only');new ElExitDemo().close(''+RP.getParameterValue('app_id'));c.msg='Offboarding closed. All device-ledger returns are complete.';}
- } catch(actionError){c.msg=actionError.message||(''+actionError);}
+ if(action=='complete'){new ElExitDemo().complete(''+RP.getParameterValue('task_id'),''+RP.getParameterValue('evidence'));c.msg='Exit task completed.';}else{if(!hr)throw new Error('HR only');new ElExitDemo().close(''+RP.getParameterValue('app_id'));c.msg='Offboarding closed. All device returns are complete and the employee account is deactivated.';}
+ } catch(actionError){c.msg=actionError.message||(''+actionError);c.err=true;}
 }
 c.token=GlideSecureRandomUtil.getSecureRandomString(32);gs.getSession().putClientData('el_exit_csrf',c.token);
 var t=new GlideRecordSecure('x_1925675_employ_0_exit_task');
@@ -36,21 +36,21 @@ while(t.next()){
  var candidate=new GlideRecordSecure('x_1925675_employ_0_candidate');var candidateVisible=appVisible&amp;&amp;candidate.get(app.getValue('u_candidate'));if(!candidateVisible&amp;&amp;!it)continue;
  if(RP.getParameterValue('show_fixtures')!='1' &amp;&amp; appVisible &amp;&amp; ux.fixture(app.getValue('u_status_detail'),candidateVisible?candidate.getValue('u_name'):'')){continue;}
  var job=new GlideRecordSecure('x_1925675_employ_0_job');var title=appVisible&amp;&amp;job.get(app.getValue('u_job'))?job.getValue('u_title'):'Application';
- c.rows+='&lt;section class="card"&gt;&lt;p class="eyebrow"&gt;'+esc(candidateVisible?candidate.getValue('u_name'):'Exit task '+(''+t.getUniqueValue()).substring(0,8))+' | '+esc(title)+'&lt;/p&gt;&lt;h2&gt;'+esc(t.getValue('u_title'))+'&lt;/h2&gt;&lt;p&gt;&lt;span class="muted"&gt;'+esc(t.getValue('u_team'))+' team&lt;/span&gt; &lt;span class="el-badge '+(t.getValue('u_status')=='pending'?'el-wait':'el-ok')+'"&gt;'+esc(t.getValue('u_status'))+'&lt;/span&gt;&lt;/p&gt;';
+ c.rows+='&lt;section class="card"&gt;&lt;p class="eyebrow"&gt;'+esc(candidateVisible?candidate.getValue('u_name'):'Exit task '+(''+t.getUniqueValue()).substring(0,8))+' | '+esc(title)+'&lt;/p&gt;&lt;h2&gt;'+esc(t.getValue('u_title'))+'&lt;/h2&gt;&lt;p&gt;&lt;span class="muted"&gt;'+esc(t.getValue('u_team'))+' team&lt;/span&gt; '+ux.pill(t.getValue('u_status'),t.getValue('u_status'))+'&lt;/p&gt;';
  if(t.getValue('u_due_at')){var overdue=t.getValue('u_status')=='pending'&amp;&amp;(''+new GlideDateTime())&gt;t.getValue('u_due_at');c.rows+='&lt;p&gt;Due: '+esc(t.getValue('u_due_at')+' UTC')+(overdue?' &lt;span class="el-badge el-bad"&gt;Overdue&lt;/span&gt;':'')+'&lt;/p&gt;';}
  if(t.getValue('u_evidence'))c.rows+='&lt;p&gt;Historical evidence: '+esc(t.getValue('u_evidence'))+'&lt;/p&gt;';
- if(t.getValue('u_device')){var d=new GlideRecordSecure('x_1925675_employ_0_device');if(d.get(t.getValue('u_device')))c.rows+='&lt;p&gt;Device: '+esc(d.getValue('u_asset_tag'))+'&lt;br/&gt;Serial: '+esc(d.getValue('u_serial_number'))+'&lt;br/&gt;Current device status: '+esc(d.getValue('u_status'))+'&lt;/p&gt;';}
+ if(t.getValue('u_device')){var d=new GlideRecordSecure('x_1925675_employ_0_device');if(d.get(t.getValue('u_device')))c.rows+='&lt;p&gt;Device: '+esc(d.getValue('u_asset_tag'))+' · Serial: '+esc(d.getValue('u_serial_number'))+' · '+ux.pill(d.getValue('u_status'),d.getValue('u_status'))+'&lt;/p&gt;';}
  var canComplete=(t.getValue('u_team')=='HR'?hr:it)&amp;&amp;t.getValue('u_status')=='pending'&amp;&amp;(appVisible?app.getValue('u_stage')=='offboarding':it);
  if(canComplete){c.rows+='&lt;form method="post"&gt;&lt;input type="hidden" name="sysparm_action" value="complete"/&gt;&lt;input type="hidden" name="task_id" value="'+esc(t.getUniqueValue())+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(c.token)+'"/&gt;&lt;label&gt;Completion evidence&lt;textarea name="evidence" required="required" minlength="8" maxlength="900"&gt;&lt;/textarea&gt;&lt;/label&gt;';
  c.rows+='&lt;button type="submit"&gt;Complete task&lt;/button&gt;&lt;/form&gt;';}
  c.rows+='&lt;/section&gt;';
 }
 if(hr){var exits=new GlideRecordSecure('x_1925675_employ_0_application');exits.addQuery('u_stage','offboarding');if(/^[a-f0-9]{32}$/.test(appFilter))exits.addQuery('sys_id',appFilter);exits.query();while(exits.next()){var ec=new GlideRecordSecure('x_1925675_employ_0_candidate');var en=ec.get(exits.getValue('u_candidate'))?ec.getValue('u_name'):'';if(RP.getParameterValue('show_fixtures')!='1' &amp;&amp; ux.fixture(exits.getValue('u_status_detail'),en)){continue;}c.rows+='&lt;section class="card"&gt;&lt;h2&gt;HR exit closure | '+esc(exits.getUniqueValue().substring(0,8))+'&lt;/h2&gt;&lt;p&gt;Close only after both checklists and every device return are complete. Incomplete checklists or unreturned devices block closure.&lt;/p&gt;&lt;form method="post"&gt;&lt;input type="hidden" name="sysparm_action" value="close"/&gt;&lt;input type="hidden" name="app_id" value="'+esc(exits.getUniqueValue())+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(c.token)+'"/&gt;&lt;button type="submit"&gt;Close offboarding&lt;/button&gt;&lt;/form&gt;&lt;/section&gt;';}}
-if(!c.rows)c.rows='&lt;section class="el-empty"&gt;&lt;p class="eyebrow"&gt;Exit management&lt;/p&gt;&lt;h2&gt;No active offboarding cases&lt;/h2&gt;&lt;p&gt;Employee exit records will appear here once HR initiates an offboarding process.&lt;/p&gt;&lt;div class="el-empty-feats"&gt;&lt;span&gt;Exit documentation&lt;/span&gt;&lt;span&gt;Device collection&lt;/span&gt;&lt;span&gt;Knowledge transfer&lt;/span&gt;&lt;span&gt;Final clearance&lt;/span&gt;&lt;/div&gt;&lt;p&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_hr.do"&gt;View HR console&lt;/a&gt;&lt;/p&gt;&lt;small&gt;Access removal is recorded as checklist evidence only; no external systems are changed.&lt;/small&gt;&lt;/section&gt;';
-}catch(e){c.msg=e.message||(''+e);}
+if(!c.rows)c.rows='&lt;section class="el-empty"&gt;&lt;p class="eyebrow"&gt;Exit management&lt;/p&gt;&lt;h2&gt;No active offboarding cases&lt;/h2&gt;&lt;p&gt;Employee exit records will appear here once HR initiates an offboarding process.&lt;/p&gt;&lt;div class="el-empty-feats"&gt;&lt;span&gt;Exit documentation&lt;/span&gt;&lt;span&gt;Device collection&lt;/span&gt;&lt;span&gt;Knowledge transfer&lt;/span&gt;&lt;span&gt;Final clearance&lt;/span&gt;&lt;/div&gt;&lt;p&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_hr.do"&gt;View HR console&lt;/a&gt;&lt;/p&gt;&lt;small&gt;Closing an offboarding deactivates and locks the employee account.&lt;/small&gt;&lt;/section&gt;';
+}catch(e){c.msg=e.message||(''+e);c.err=true;}
 c.msg=new ElExperience().clean(c.msg);c;
 </g:evaluate>
-<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("exit"),footer:u.footer()});</g:evaluate><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>EL Exit</title><g:no_escape>${jvar_ui.css}</g:no_escape></head><body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Exit and device recovery</h1><p class="subtitle">Record handover evidence and device returns for departing employees.</p></div><p style="margin:0"><a class="button secondary" href="x_1925675_employ_0_el_dashboard.do">HR / IT dashboard</a></p></div><p class="notice">Record handover evidence and device returns. No accounts or access are removed from external systems. Returns update the separate device ledger only.</p><p><a href="x_1925675_employ_0_el_hr.do">HR console</a><span class="nav-separator" aria-hidden="true">|</span><a href="x_1925675_employ_0_el_status.do">Candidate status</a></p><p>${jvar_c.msg}</p><j:if test="${jvar_c.allowed}"><g:no_escape>${jvar_c.rows}</g:no_escape></j:if><p class="muted">Diagnostic history is hidden by default. <a href="x_1925675_employ_0_el_exit.do?show_fixtures=1">Include diagnostic history</a></p></main><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body></html></j:jelly>
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("exit"),footer:u.footer()});</g:evaluate><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Offboarding &amp; Exit | Employee Lifecycle</title><g:no_escape>${jvar_ui.css}</g:no_escape></head><body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape><main><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Exit and device recovery</h1><p class="subtitle">Record handover evidence and device returns for departing employees.</p></div><p style="margin:0"><a class="button secondary" href="x_1925675_employ_0_el_dashboard.do">HR / IT dashboard</a></p></div><p class="notice">Record handover evidence and device returns. No accounts or access are removed from external systems. Returns update the separate device ledger only.</p><j:if test="${jvar_c.msg != ''}"><j:if test="${jvar_c.err}"><p class="el-banner el-err">${jvar_c.msg}</p></j:if><j:if test="${!jvar_c.err}"><p class="el-banner">${jvar_c.msg}</p></j:if></j:if><j:if test="${jvar_c.allowed}"><g:no_escape>${jvar_c.rows}</g:no_escape></j:if><p class="muted">Diagnostic history is hidden by default. <a href="x_1925675_employ_0_el_exit.do?show_fixtures=1">Include diagnostic history</a></p></main><g:no_escape>${jvar_ui.footer}</g:no_escape></div></body></html></j:jelly>
 ]]></html>
         <name>el_exit</name>
         <processing_script/>
@@ -58,13 +58,13 @@ c.msg=new ElExperience().clean(c.msg);c;
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 11:54:08</sys_created_on>
         <sys_id>e952b1b4475893102c35dbe4116d43c9</sys_id>
-        <sys_mod_count>8</sys_mod_count>
+        <sys_mod_count>10</sys_mod_count>
         <sys_name>el_exit</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_e952b1b4475893102c35dbe4116d43c9</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-21 08:05:55</sys_updated_on>
+        <sys_updated_on>2026-12-06 20:37:05</sys_updated_on>
     </sys_ui_page>
 </record_update>

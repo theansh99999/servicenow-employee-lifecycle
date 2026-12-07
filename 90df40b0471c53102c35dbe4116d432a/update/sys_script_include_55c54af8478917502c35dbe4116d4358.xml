@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElExternalModuleBridge</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Unified external module integration bridge for Resume Shortlisting, External Interview, and Exam Proctor modules.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElExternalModuleBridge</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElExternalModuleBridge = Class.create();
+ElExternalModuleBridge.prototype = {
+    // Unified, scoped adapter for the 3 external Employee Lifecycle integration hooks:
+    //   1. Resume Shortlisting Module (x_1925675_employ_0.shortlist.mode = mock | rest)
+    //   2. External Interview Module  (x_1925675_employ_0.interview.mode = mock | rest)
+    //   3. Exam Proctor Module        (x_1925675_employ_0.proctor.mode   = mock | rest)
+    PROP_SHORTLIST_MODE: "x_1925675_employ_0.shortlist.mode",
+    PROP_SHORTLIST_URL:  "x_1925675_employ_0.shortlist.endpoint_url",
+    PROP_SHORTLIST_KEY:  "x_1925675_employ_0.shortlist.api_key",
+
+    PROP_INTERVIEW_MODE: "x_1925675_employ_0.interview.mode",
+    PROP_INTERVIEW_URL:  "x_1925675_employ_0.interview.endpoint_url",
+    PROP_INTERVIEW_KEY:  "x_1925675_employ_0.interview.api_key",
+
+    PROP_PROCTOR_MODE:   "x_1925675_employ_0.proctor.mode",
+
+    _setIfValid: function(gr, fieldName, value) {
+        if (gr.isValidField(fieldName)) {
+            gr.setValue(fieldName, value);
+        }
+    },
+
+    _logEvent: function(appId, eventType, subject, bodyText, eventKey) {
+        if (eventKey) {
+            var dup = new GlideRecord("x_1925675_employ_0_notification_log");
+            dup.addQuery("u_task_event_key", eventKey);
+            dup.setLimit(1);
+            dup.query();
+            if (dup.next()) {
+                return;
+            }
+        }
+        var log = new GlideRecord("x_1925675_employ_0_notification_log");
+        log.initialize();
+        if (appId) { log.u_application = appId; }
+        log.u_type = eventType || "external_integration";
+        log.u_subject = ("" + (subject || "External Module Event")).substring(0, 160);
+        log.u_body = ("" + (bodyText || "")).substring(0, 4000);
+        if (eventKey) { log.u_task_event_key = ("" + eventKey).substring(0, 120); }
+        log.insert();
+    },
+
+    _deterministicScore: function(appId, resumeText) {
+        var seed = 0;
+        var s = "" + appId;
+        for (var i = 0; i < s.length; i++) {
+            seed = (seed * 31 + s.charCodeAt(i)) % 1000;
+        }
+        var bonus = 0;
+        var txt = ("" + (resumeText || "")).toLowerCase();
+        var keywords = ["servicenow", "javascript", "integration", "api", "workflow", "experience", "engineer"];
+        for (var k = 0; k < keywords.length; k++) {
+            if (txt.indexOf(keywords[k]) >= 0) { bonus += 4; }
+        }
+        var score = 58 + (seed % 25) + Math.min(bonus, 15);
+        if (score > 98) { score = 98; }
+        return score;
+    },
+
+    getPendingApplications: function(limit) {
+        var maxRows = parseInt(limit, 10);
+        if (isNaN(maxRows) || maxRows < 1) { maxRows = 25; }
+        if (maxRows > 50) { maxRows = 50; }
+
+        var items = [];
+        var app = new GlideRecord("x_1925675_employ_0_application");
+        app.addQuery("u_stage", "applied");
+        app.orderBy("sys_created_on");
+        app.setLimit(maxRows);
+        app.query();
+        while (app.next()) {
+            var jobTitle = "";
+            if (app.u_job) {
+                var job = new GlideRecord("x_1925675_employ_0_job");
+                if (job.get("" + app.u_job)) {
+                    jobTitle = "" + job.u_title;
+                }
+            }
+            items.push({
+                application_id: "" + app.getUniqueValue(),
+                job_title: jobTitle,
+                resume_extraction_status: "" + (app.getValue("u_resume_extraction_status") || ""),
+                resume_text: "" + (app.getValue("u_resume_text") || "")
+            });
+        }
+        return {
+            ok: true,
+            code: 200,
+            mode: "" + gs.getProperty(this.PROP_SHORTLIST_MODE, "mock"),
+            count: items.length,
+            applications: items
+        };
+    },
+
+    triggerResumeShortlist: function(applicationSysId) {
+        var appId = ("" + (applicationSysId || "")).trim();
+        if (!appId) {
+            return { ok: false, code: 400, error: "missing_application_id" };
+        }
+        var app = new GlideRecord("x_1925675_employ_0_application");
+        if (!app.get(appId)) {
+            return { ok: false, code: 404, error: "application_not_found" };
+        }
+        if (("" + app.u_stage) != "applied") {
+            return { ok: false, code: 409, error: "application_not_in_applied_stage" };
+        }
+
+        var mode = "" + gs.getProperty(this.PROP_SHORTLIST_MODE, "mock");
+        if (mode == "rest") {
+            var url = ("" + gs.getProperty(this.PROP_SHORTLIST_URL, "")).trim();
+            if (url.indexOf("https://") != 0) {
+                return { ok: false, code: 503, error: "shortlist_endpoint_not_configured" };
+            }
+            try {
+                var jobTitle = "";
+                var job = new GlideRecord("x_1925675_employ_0_job");
+                if (app.u_job && job.get("" + app.u_job)) { jobTitle = "" + job.u_title; }
+                var req = new sn_ws.RESTMessageV2();
+                req.setEndpoint(url);
+                req.setHttpMethod("post");
+                req.setRequestHeader("Content-Type", "application/json");
+                var key = "" + gs.getProperty(this.PROP_SHORTLIST_KEY, "");
+                if (key) { req.setRequestHeader("Authorization", "Bearer " + key); }
+                req.setRequestBody(JSON.stringify({
+                    application_id: appId,
+                    job_title: jobTitle,
+                    resume_text: "" + (app.getValue("u_resume_text") || "")
+                }));
+                var resp = req.execute();
+                var httpCode = resp.getStatusCode();
+                if (httpCode < 200 || httpCode >= 300) {
+                    return { ok: false, code: 502, error: "external_shortlist_http_" + httpCode };
+                }
+                var body = JSON.parse(resp.getBody() || "{}");
+                body.application_id = appId;
+                return this.recordShortlistResult(body);
+            } catch (e) {
+                gs.error("ElExternalModuleBridge.triggerResumeShortlist: " + e);
+                return { ok: false, code: 502, error: "external_shortlist_exception" };
+            }
+        }
+
+        // Mock mode: deterministic placeholder score + recommendation + notification log
+        var score = this._deterministicScore(appId, app.getValue("u_resume_text"));
+        var rec = score >= 85 ? "strong_yes" : (score >= 70 ? "yes" : (score >= 55 ? "maybe" : "no"));
+        var extId = "mock-sl-" + appId.substring(0, 12);
+        var summary = "Mock shortlist evaluation (" + rec + ", score " + score + "/100).";
+        var res = this.recordShortlistResult({
+            application_id: appId,
+            score: score,
+            recommendation: rec,
+            status: "shortlisted_mock",
+            summary: summary,
+            external_shortlist_id: extId
+        });
+        if (!res.ok) { return res; }
+        res.mode = "mock";
+        return res;
+    },
+
+    recordShortlistResult: function(payload) {
+        payload = payload || {};
+        var appId = ("" + (payload.application_id || "")).trim();
+        var score = parseInt(payload.score, 10);
+        var rec = ("" + (payload.recommendation || "")).trim();
+        var status = ("" + (payload.status || rec || "evaluated")).trim();
+        var summary = ("" + (payload.summary || "")).trim();
+        var extId = ("" + (payload.external_shortlist_id || payload.external_ref || "")).trim();
+
+        if (!appId || isNaN(score) || score < 0 || score > 100) {
+            return { ok: false, code: 400, error: "invalid_shortlist_payload" };
+        }
+        if (rec && rec != "strong_yes" && rec != "yes" && rec != "maybe" && rec != "no" && rec != "none") {
+            return { ok: false, code: 400, error: "invalid_recommendation" };
+        }
+        if (summary.length > 1000) { summary = summary.substring(0, 1000); }
+        if (extId.length > 120) { extId = extId.substring(0, 120); }
+
+        var app = new GlideRecord("x_1925675_employ_0_application");
+        if (!app.get(appId)) {
+            return { ok: false, code: 404, error: "application_not_found" };
+        }
+        if (("" + app.u_stage) != "applied") {
+            return { ok: false, code: 409, error: "application_not_in_applied_stage" };
+        }
+
+        this._setIfValid(app, "u_shortlist_score", score);
+        if (rec) { this._setIfValid(app, "u_shortlist_recommendation", rec); }
+        this._setIfValid(app, "u_shortlist_status", status);
+        this._setIfValid(app, "u_shortlist_summary", summary);
+        if (extId) {
+            this._setIfValid(app, "u_external_shortlist_id", extId);
+            this._setIfValid(app, "u_shortlist_external_ref", extId);
+        }
+        var updated = app.update();
+        if (!updated) {
+            return { ok: false, code: 403, error: "update_aborted_by_guard" };
+        }
+
+        this._logEvent(
+            appId,
+            "shortlist_evaluation",
+            "Resume Shortlist Result Recorded",
+            "Score: " + score + ", Recommendation: " + (rec || status) + (extId ? (", Ref: " + extId) : ""),
+            extId ? ("sl:" + appId + ":" + extId) : ""
+        );
+
+        return {
+            ok: true,
+            code: 200,
+            application_id: appId,
+            score: score,
+            recommendation: rec || status,
+            external_shortlist_id: extId
+        };
+    },
+
+    syncExternalInterview: function(interviewSysId) {
+        var ivId = ("" + (interviewSysId || "")).trim();
+        if (!ivId) {
+            return { ok: false, code: 400, error: "missing_interview_id" };
+        }
+        var iv = new GlideRecord("x_1925675_employ_0_interview");
+        if (!iv.get(ivId)) {
+            return { ok: false, code: 404, error: "interview_not_found" };
+        }
+        if (("" + iv.u_outcome) != "pending") {
+            return { ok: false, code: 409, error: "interview_not_pending" };
+        }
+
+        var mode = "" + gs.getProperty(this.PROP_INTERVIEW_MODE, "mock");
+        if (mode == "rest") {
+            var url = ("" + gs.getProperty(this.PROP_INTERVIEW_URL, "")).trim();
+            if (url.indexOf("https://") != 0) {
+                return { ok: false, code: 503, error: "interview_endpoint_not_configured" };
+            }
+            try {
+                var req = new sn_ws.RESTMessageV2();
+                req.setEndpoint(url);
+                req.setHttpMethod("post");
+                req.setRequestHeader("Content-Type", "application/json");
+                var key = "" + gs.getProperty(this.PROP_INTERVIEW_KEY, "");
+                if (key) { req.setRequestHeader("Authorization", "Bearer " + key); }
+                req.setRequestBody(JSON.stringify({
+                    interview_id: ivId,
+                    application_id: "" + iv.u_application,
+                    scheduled_at: "" + iv.u_scheduled_at
+                }));
+                var resp = req.execute();
+                var httpCode = resp.getStatusCode();
+                if (httpCode < 200 || httpCode >= 300) {
+                    return { ok: false, code: 502, error: "external_interview_http_" + httpCode };
+                }
+                var body = JSON.parse(resp.getBody() || "{}");
+                body.interview_id = ivId;
+                return this.recordInterviewWebhook(body);
+            } catch (e) {
+                gs.error("ElExternalModuleBridge.syncExternalInterview: " + e);
+                return { ok: false, code: 502, error: "external_interview_exception" };
+            }
+        }
+
+        // Mock mode: generate placeholder meeting URL and external ID without bypassing interview guard
+        var mockUrl = "https://meet.example.internal/el/" + ivId.substring(0, 12);
+        var mockExtId = "mock-iv-" + ivId.substring(0, 12);
+        var res = this.recordInterviewWebhook({
+            interview_id: ivId,
+            meeting_url: mockUrl,
+            external_interview_id: mockExtId,
+            external_sync_status: "synced_mock"
+        });
+        if (!res.ok) { return res; }
+        res.mode = "mock";
+        return res;
+    },
+
+    recordInterviewWebhook: function(payload) {
+        payload = payload || {};
+        var ivId = ("" + (payload.interview_id || "")).trim();
+        if (!ivId) {
+            return { ok: false, code: 400, error: "missing_interview_id" };
+        }
+        var meetingUrl = ("" + (payload.meeting_url || "")).trim();
+        if (meetingUrl && (meetingUrl.indexOf("https://") != 0 || meetingUrl.length > 500)) {
+            return { ok: false, code: 400, error: "invalid_meeting_url" };
+        }
+        var extId = ("" + (payload.external_interview_id || "")).trim();
+        if (extId.length > 120) { extId = extId.substring(0, 120); }
+        var syncStatus = ("" + (payload.external_sync_status || "synced")).trim();
+        if (syncStatus.length > 40) { syncStatus = syncStatus.substring(0, 40); }
+
+        var iv = new GlideRecord("x_1925675_employ_0_interview");
+        if (!iv.get(ivId)) {
+            return { ok: false, code: 404, error: "interview_not_found" };
+        }
+        if (("" + iv.u_outcome) != "pending") {
+            return { ok: false, code: 409, error: "interview_not_pending" };
+        }
+
+        if (meetingUrl) { this._setIfValid(iv, "u_meeting_url", meetingUrl); }
+        if (extId) { this._setIfValid(iv, "u_external_interview_id", extId); }
+        if (syncStatus) { this._setIfValid(iv, "u_external_sync_status", syncStatus); }
+
+        if (payload.outcome) {
+            var outcome = ("" + payload.outcome).trim();
+            if (outcome != "pass" && outcome != "fail") {
+                return { ok: false, code: 400, error: "invalid_interview_outcome" };
+            }
+            var ivScore = parseInt(payload.score, 10);
+            if (isNaN(ivScore) || ivScore < 1 || ivScore > 10) {
+                return { ok: false, code: 400, error: "invalid_interview_score" };
+            }
+            iv.u_outcome = outcome;
+            iv.u_feedback_score = ivScore;
+            if (payload.notes) {
+                var prevNotes = "" + (iv.u_feedback_notes || "");
+                var newNote = "Scorecard: " + ("" + payload.notes).substring(0, 1000);
+                iv.u_feedback_notes = prevNotes ? (prevNotes + "\n" + newNote) : newNote;
+            }
+        }
+
+        var updated = iv.update();
+        if (!updated) {
+            return { ok: false, code: 403, error: "update_aborted_by_guard" };
+        }
+
+        this._logEvent(
+            "" + iv.u_application,
+            "interview_sync",
+            "External Interview Synced",
+            "Interview " + ivId + " sync status: " + syncStatus + (extId ? (", External ID: " + extId) : ""),
+            extId ? ("iv:" + ivId + ":" + extId) : ""
+        );
+
+        return {
+            ok: true,
+            code: 200,
+            interview_id: ivId,
+            meeting_url: meetingUrl,
+            external_interview_id: extId,
+            external_sync_status: syncStatus
+        };
+    },
+
+    getProctorStatus: function(testResultSysId) {
+        var idOrToken = ("" + (testResultSysId || "")).trim();
+        if (!idOrToken) {
+            return { ok: false, code: 400, error: "missing_test_result_id" };
+        }
+        var t = new GlideRecord("x_1925675_employ_0_test_result");
+        if (!t.get(idOrToken)) {
+            t = new GlideRecord("x_1925675_employ_0_test_result");
+            t.addQuery("u_token", idOrToken);
+            t.setLimit(1);
+            t.query();
+            if (!t.next()) {
+                return { ok: false, code: 404, error: "test_result_not_found" };
+            }
+        }
+        var adapter = new ElTestAdapter();
+        var integ = new ElTestIntegration();
+        return {
+            ok: true,
+            code: 200,
+            test_result_id: "" + t.getUniqueValue(),
+            application_id: "" + t.u_application,
+            status: "" + t.u_status,
+            score: t.getValue("u_score"),
+            proctor_mode: "" + gs.getProperty(this.PROP_PROCTOR_MODE, "mock"),
+            test_mode: "" + gs.getProperty("x_1925675_employ_0.test.mode", "mock"),
+            pass_mark: adapter.PASS_MARK,
+            external_enabled: integ.isExternalEnabled()
+        };
+    },
+
+    type: "ElExternalModuleBridge"
+};]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:06:07</sys_created_on>
+        <sys_id>55c54af8478917502c35dbe4116d4358</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>ElExternalModuleBridge</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_55c54af8478917502c35dbe4116d4358</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:06:07</sys_updated_on>
+    </sys_script_include>
+</record_update>

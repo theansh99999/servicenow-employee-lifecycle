@@ -1,17 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
     <sys_ui_page action="INSERT_OR_UPDATE">
         <category>general</category>
-        <client_script/>
+        <client_script><![CDATA[window.elFillResume = function() {
+  var f=document.getElementById("resume_file"), feedback=document.getElementById("upload-feedback"), button=document.getElementById("apply-submit");
+  if (!f.files || !f.files.length) { feedback.textContent="Select your resume before submitting.";f.focus();return false; }
+  var file=f.files[0];
+  if (file.size > 204800) { feedback.textContent="This file exceeds 200 KB. Choose a smaller PDF or text file.";f.focus();return false; }
+  if (!/\.(pdf|txt)$/i.test(file.name)) { feedback.textContent="Choose a PDF or plain-text resume.";f.focus();return false; }
+  document.getElementById("resume_name").value=file.name;button.disabled=true;button.value="Uploading resume...";feedback.textContent="Preparing your resume. Keep this page open.";
+  var reader=new FileReader();
+  reader.onerror=function(){feedback.textContent="The file could not be read. Choose it again and retry. Your details have not been cleared.";button.disabled=false;button.value="Submit application";};
+  reader.onload=function(ev){var dataUrl=""+ev.target.result;document.getElementById("resume_b64").value=dataUrl.substring(dataUrl.indexOf(",")+1);feedback.textContent="Submitting your application...";f.form.submit();};
+  reader.readAsDataURL(file);return false;
+};
+
+addLoadEvent(function(){
+  var jobSel = document.getElementById("job_id");
+  var selName = document.getElementById("selected-role-name");
+  function syncSelectedRoleName() {
+    if (!jobSel || !selName) return;
+    var opt = jobSel.options[jobSel.selectedIndex];
+    if (opt && opt.text) selName.textContent = opt.text;
+  }
+  if (jobSel) {
+    jobSel.addEventListener("change", syncSelectedRoleName);
+    syncSelectedRoleName();
+  }
+  document.querySelectorAll(".apply-role").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var jid = btn.getAttribute("data-job");
+      if (jobSel && jid) {
+        jobSel.value = jid;
+        syncSelectedRoleName();
+      }
+    });
+  });
+
+  function filterJobs() {
+    var q = (document.getElementById("job-search") && document.getElementById("job-search").value || "").toLowerCase().trim();
+    var m = (document.getElementById("filter-mode") && document.getElementById("filter-mode").value || "").toLowerCase();
+    var t = (document.getElementById("filter-type") && document.getElementById("filter-type").value || "").toLowerCase();
+    var n = 0;
+    document.querySelectorAll(".job-card").forEach(function(card){
+      var s = (card.getAttribute("data-search") || "").toLowerCase();
+      var cm = (card.getAttribute("data-mode") || "").toLowerCase();
+      var ct = (card.getAttribute("data-type") || "").toLowerCase();
+      var show = (!q || s.indexOf(q) !== -1) && (!m || cm === m) && (!t || ct === t);
+      card.style.display = show ? "" : "none";
+      if (show) n++;
+    });
+    var res = document.getElementById("job-results");
+    if (res) res.textContent = n ? (n + " open role" + (n === 1 ? "" : "s")) : "No matching roles. Try a different filter.";
+  }
+
+  ["job-search","filter-mode","filter-type"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener(id === "job-search" ? "input" : "change", filterJobs);
+  });
+});]]></client_script>
         <description>EL demo careers and apply page (Phase 2).</description>
         <direct>false</direct>
         <endpoint>x_1925675_employ_0_el_careers.do</endpoint>
         <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
 <j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:g2="null">
 <g:evaluate var="jvar_ctx" object="true">
-    // EL demo careers + apply page (Phase 2). Demo-only: synthetic data, no real emails, simulated log only.
-    var ctx = { jobs: [], msg: "", err: "", ok: false, bg: "#e6f4e6", isCandidate: false, action: "", token: "", count: 0, j0id:"", j0t:"", j0d:"", j0l:"", j0x:"", j1id:"", j1t:"", j1d:"", j1l:"", j1x:"", j2id:"", j2t:"", j2d:"", j2l:"", j2x:"", j3id:"", j3t:"", j3d:"", j3l:"", j3x:"" };
+    // EL careers + apply page.
+    var ctx = { jobs: [], msg: "", err: "", ok: false, bg: "#e6f4e6", isCandidate: false, isHr: false, action: "", token: "", count: 0 };
     ctx.formName="";ctx.formEmail="";ctx.formPhone="";ctx.formJob="";ctx.jobCards="";ctx.jobOptions="";
     try {
+        ctx.isHr = gs.hasRole("admin") || gs.hasRole("x_1925675_employ_0.hr") || gs.hasRole("x_1925675_employ_0.hr_manager");
         ctx.formName=GlideStringUtil.escapeHTML(""+(RP.getParameterValue("full_name") || ""));
         ctx.formEmail=GlideStringUtil.escapeHTML(""+(RP.getParameterValue("email") || ""));
         ctx.formPhone=GlideStringUtil.escapeHTML(""+(RP.getParameterValue("phone") || ""));
@@ -41,27 +98,23 @@
             ctx.msg = "Session check failed. Reload the page and try again."; ctx.bg = "#f4e6e6"; ctx.action = "";
         }
         if (ctx.action == "apply") {
-        
-    // Field-level ACL assertion: every user-authored field must be individually writable.
-    function elFieldsWritable(rec, fields) {
-        for (var i = 0; i &lt; fields.length; i++) {
-            var el = rec.getElement(fields[i]);
-            if (!el || !el.canWrite()) { return false; }
-        }
-        return true;
-    }
-    var jobId = "" + RP.getParameterValue("job_id");
+            function elFieldsWritable(rec, fields) {
+                for (var i = 0; i &lt; fields.length; i++) {
+                    var el = rec.getElement(fields[i]);
+                    if (!el || !el.canWrite()) { return false; }
+                }
+                return true;
+            }
+            var jobId = "" + RP.getParameterValue("job_id");
             var rname = "" + RP.getParameterValue("resume_name");
             var rb64 = "" + RP.getParameterValue("resume_b64");
             var resumeCheck = new ElResumeValidator().validate(rname, rb64);
-            // Public controller reads only published jobs and writes fixed, validated fields.
-            // Guest profile ownership is server-session-only, never accepted from form IDs or email.
             var fullName = ("" + (RP.getParameterValue("full_name") || "")).trim();
             var email = ("" + (RP.getParameterValue("email") || "")).trim().toLowerCase();
             var phone = ("" + (RP.getParameterValue("phone") || "")).trim();
             var accepted = parseInt(gs.getSession().getClientData("el_guest_submissions") || "0", 10);
             var job = new GlideRecord("x_1925675_employ_0_job");
-            if (!job.get(jobId) || ("" + job.u_status) != "published") {
+            if (!job.get(jobId) || ("" + job.u_status) != "published" || parseInt(job.getValue("u_openings") || "0", 10) &lt;= 0) {
                 ctx.msg = "This job is not open for applications."; ctx.bg = "#f4e6e6";
             } else if (publicApply &amp;&amp; (fullName.length &lt; 2 || fullName.length &gt; 100 || !/^[^\s@&lt;&gt;]+@[^\s@&lt;&gt;]+\.[^\s@&lt;&gt;]+$/.test(email) || email.length &gt; 100 || phone.length &gt; 40 || /[&lt;&gt;\r\n]/.test(fullName + phone))) {
                 ctx.msg = "Enter your full name and a valid email address. Phone is optional."; ctx.bg = "#f4e6e6";
@@ -73,7 +126,7 @@
                 ctx.msg = "Resume must be a .txt or .pdf file with a simple file name."; ctx.bg = "#f4e6e6";
             } else if (!resumeCheck.ok) {
                 ctx.msg = resumeCheck.error; ctx.bg = "#f4e6e6";
-            } else if (rb64.length > 280000) {
+            } else if (rb64.length &gt; 280000) {
                 ctx.msg = "Resume file is too large (200 KB maximum)."; ctx.bg = "#f4e6e6";
             } else {
                 if (publicApply &amp;&amp; !candId) {
@@ -92,7 +145,6 @@
                 dup.query();
                 var app=null, appId="", recovered=false;
                 if (dup.next()) {
-                    // Recover only the already-owned application, and only if no resume was saved.
                     var present=new GlideSysAttachment().getAttachments("x_1925675_employ_0_application",dup.getUniqueValue());
                     if (present.hasNext()) { ctx.msg="You already have an active application for this job. Track it on My applications."; ctx.bg="#f4e6e6"; }
                     else { app=dup; appId=""+dup.sys_id; recovered=true; }
@@ -113,6 +165,12 @@
                     } catch (uploadError) {
                         ctx.msg="Application reference "+appId.substring(0,8)+" is saved, but your resume could not be uploaded. Select the file and submit again below to retry on this same application.";ctx.bg="#f4e6e6";
                     }
+                    try {
+                        var attRow=new GlideSysAttachment().getAttachments("x_1925675_employ_0_application",appId);
+                        var latestAtt="";
+                        while (attRow.next()) { if (/\.(txt|pdf)$/i.test("" + attRow.getValue("file_name"))) { latestAtt="" + attRow.getUniqueValue(); } }
+                        if (latestAtt) { gs.getSession().putClientData("el_resume_write",appId); new ElResumeExtraction().extractFromUpload(appId,latestAtt,rname,rb64); }
+                    } catch (extractError) {}
                     if (!ctx.msg) {
                         ctx.msg=(recovered?"Resume uploaded to your existing application. ":"Application submitted. ")+"Reference: "+appId.substring(0,8)+". Track it on My applications in this browser.";
                         if (!recovered) { gs.getSession().putClientData("el_guest_submissions",""+(accepted+1)); }
@@ -124,9 +182,27 @@
         }
         var jq = new GlideRecord("x_1925675_employ_0_job");
         jq.addQuery("u_status", "published");
+        jq.addQuery("u_openings", "&gt;", 0);
+        jq.orderByDesc("sys_created_on");
         jq.query();
         while (jq.next()) {
-            ctx.jobs.push({ id: "" + jq.sys_id, title: "" + jq.u_title, dept: "" + jq.u_department, loc: "" + jq.u_location, desc: "" + jq.u_description, posted: ("" + jq.getValue("sys_created_on")).substring(0,10) });
+            ctx.jobs.push({
+                id: "" + jq.sys_id,
+                title: "" + jq.u_title,
+                dept: "" + jq.u_department,
+                loc: "" + jq.u_location,
+                openings: parseInt(jq.getValue("u_openings") || "1", 10),
+                empType: jq.isValidField("u_employment_type") ? ("" + (jq.getDisplayValue("u_employment_type") || "")) : "",
+                empTypeVal: jq.isValidField("u_employment_type") ? ("" + (jq.getValue("u_employment_type") || "")) : "",
+                workMode: jq.isValidField("u_work_mode") ? ("" + (jq.getDisplayValue("u_work_mode") || "")) : "",
+                workModeVal: jq.isValidField("u_work_mode") ? ("" + (jq.getValue("u_work_mode") || "")) : "",
+                expLevel: jq.isValidField("u_experience_level") ? ("" + (jq.getDisplayValue("u_experience_level") || "")) : "",
+                salaryRange: jq.isValidField("u_salary_range") ? ("" + (jq.getValue("u_salary_range") || "")) : "",
+                skills: jq.isValidField("u_skills") ? ("" + (jq.getValue("u_skills") || "")) : "",
+                closingDate: jq.isValidField("u_closing_date") ? ("" + (jq.getValue("u_closing_date") || "")) : "",
+                desc: "" + jq.u_description,
+                posted: ("" + jq.getValue("sys_created_on")).substring(0,10)
+            });
         }
     } catch (eTop) {
         ctx.err = "" + eTop;
@@ -136,21 +212,53 @@
     for(var fi=0;fi&lt;ctx.jobs.length;fi++){
       var job=ctx.jobs[fi],eid=ux.esc(job.id);
       if(/synthetic|demo job|second published/i.test(job.desc)){job.desc="Contact the hiring team for the complete role description, requirements and employment terms before making a decision.";}
-      ctx.jobOptions+='&lt;option value="'+eid+'"'+(ctx.formJob==job.id?' selected="selected"':'')+'&gt;'+ux.esc(job.title)+'&lt;/option&gt;';
-      ctx.jobCards+='&lt;article class="el-card job-card" data-search="'+ux.esc((job.title+' '+job.dept+' '+job.loc).toLowerCase())+'"&gt;&lt;p class="eyebrow"&gt;'+ux.esc(job.dept)+'&lt;/p&gt;&lt;h2&gt;'+ux.esc(job.title)+'&lt;/h2&gt;&lt;p class="muted"&gt;'+ux.esc(job.loc)+' | Posted '+ux.esc(job.posted)+'&lt;/p&gt;&lt;p&gt;'+ux.esc(job.desc).replace(/\n+/g,' · ').substring(0,180)+(job.desc.length&gt;180?'...':'')+'&lt;/p&gt;&lt;details&gt;&lt;summary&gt;Read role details&lt;/summary&gt;&lt;div style="white-space:pre-wrap"&gt;'+ux.esc(job.desc)+'&lt;/div&gt;&lt;/details&gt;&lt;a class="button apply-role" href="#application-form" data-job="'+eid+'"&gt;Apply for this role&lt;/a&gt;&lt;/article&gt;';
+      ctx.jobOptions+='&lt;option value="'+eid+'"'+(ctx.formJob==job.id?' selected="selected"':'')+'&gt;'+ux.esc(job.title)+' ('+ux.esc(job.dept)+')&lt;/option&gt;';
+      var metaHtml = '&lt;div class="job-meta"&gt;';
+      if (job.empType) metaHtml += '&lt;span class="chip"&gt;' + ux.esc(job.empType) + '&lt;/span&gt;';
+      if (job.workMode) metaHtml += '&lt;span class="chip"&gt;' + ux.esc(job.workMode) + '&lt;/span&gt;';
+      if (job.expLevel) metaHtml += '&lt;span class="chip"&gt;' + ux.esc(job.expLevel) + '&lt;/span&gt;';
+      metaHtml += '&lt;span class="chip"&gt;' + job.openings + (job.openings == 1 ? ' opening' : ' openings') + '&lt;/span&gt;';
+      if (job.salaryRange) metaHtml += '&lt;span class="chip"&gt;' + ux.esc(job.salaryRange) + '&lt;/span&gt;';
+      metaHtml += '&lt;/div&gt;';
+      var skillHtml = '';
+      if (job.skills) {
+        var sks = job.skills.split(',');
+        skillHtml = '&lt;div class="job-meta"&gt;';
+        for (var si = 0; si &lt; sks.length &amp;&amp; si &lt; 6; si++) {
+          var sk = sks[si].trim();
+          if (sk) skillHtml += '&lt;span class="el-badge"&gt;' + ux.esc(sk) + '&lt;/span&gt;';
+        }
+        skillHtml += '&lt;/div&gt;';
+      }
+      var closeInfo = job.closingDate ? (' · Closes ' + ux.esc(job.closingDate)) : '';
+      var searchStr = (job.title + ' ' + job.dept + ' ' + job.loc + ' ' + job.skills + ' ' + job.workMode + ' ' + job.empType).toLowerCase();
+      ctx.jobCards += '&lt;article class="el-card job-card" data-search="' + ux.esc(searchStr) + '" data-mode="' + ux.esc(job.workModeVal) + '" data-type="' + ux.esc(job.empTypeVal) + '"&gt;'
+        + '&lt;p class="eyebrow"&gt;' + ux.esc(job.dept) + '&lt;/p&gt;'
+        + '&lt;h2&gt;' + ux.esc(job.title) + '&lt;/h2&gt;'
+        + '&lt;p class="muted"&gt;' + ux.esc(job.loc) + ' · Posted ' + ux.esc(job.posted) + closeInfo + '&lt;/p&gt;'
+        + metaHtml + skillHtml
+        + '&lt;p&gt;' + ux.esc(job.desc).replace(/\n+/g,' · ').substring(0,180) + (job.desc.length &gt; 180 ? '...' : '') + '&lt;/p&gt;'
+        + '&lt;details&gt;&lt;summary&gt;Read role details&lt;/summary&gt;&lt;div style="white-space:pre-wrap"&gt;' + ux.esc(job.desc) + '&lt;/div&gt;&lt;/details&gt;'
+        + '&lt;a class="button apply-role" href="#application-form" data-job="' + eid + '"&gt;Apply for this role&lt;/a&gt;'
+        + '&lt;/article&gt;';
     }
     ctx;
 </g:evaluate>
 
 <g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("careers"),footer:u.footer()});</g:evaluate><html>
 <head>
-<title>Careers</title>
+<title>Careers | Employee Lifecycle</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-
 <g:no_escape>${jvar_ui.css}</g:no_escape></head>
 <body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape>
 
-<div class="el-wrap"><div class="page-heading"><div><p class="eyebrow">Employee Lifecycle</p><h1>Find work that moves you forward</h1><p class="subtitle">Explore open roles. Find your fit. Take the next step.</p></div></div>
+<div class="el-wrap">
+<div class="page-heading">
+  <div><p class="eyebrow">Employee Lifecycle</p><h1>Find work that moves you forward</h1><p class="subtitle">Explore open roles. Find your fit. Take the next step.</p></div>
+  <j:if test="${jvar_ctx.isHr}">
+    <a class="button secondary" href="x_1925675_employ_0_el_hr.do?tab=jobs">Manage Job Postings</a>
+  </j:if>
+</div>
 <p class="el-banner el-note">Application updates are available on My applications. No email notifications are sent.</p>
 <j:if test="${jvar_ctx.err != ''}">
   <p class="el-banner el-err">Page error: ${jvar_ctx.err}</p>
@@ -159,10 +267,16 @@
   <j:if test="${jvar_ctx.bg == '#f4e6e6'}"><p class="el-banner el-err">${jvar_ctx.msg}</p></j:if><j:if test="${jvar_ctx.bg != '#f4e6e6'}"><p class="el-banner el-note">${jvar_ctx.msg}</p></j:if>
 </j:if>
 <j:if test="${jvar_ctx.count == 0}">
-  <div class="el-panel"><p>No open jobs right now.</p></div>
+  <section class="el-empty"><p class="eyebrow">Careers</p><h2>No open roles right now</h2><p>Check back soon for new openings across our teams.</p></section>
 </j:if>
-<div class="card"><label for="job-search">Search open roles</label><input type="search" id="job-search" placeholder="Role, department or location"/><p class="muted" id="job-results" aria-live="polite">${jvar_ctx.countLabel} open roles</p></div><div class="el-cards"><g:no_escape>${jvar_ctx.jobCards}</g:no_escape></div>
 <j:if test="${jvar_ctx.count &gt; 0}">
+<div class="toolbar">
+  <label>Search open roles<input type="search" id="job-search" placeholder="Role, department, location or skill"/></label>
+  <label>Work mode<select id="filter-mode"><option value="">All modes</option><option value="onsite">On-Site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
+  <label>Employment type<select id="filter-type"><option value="">All types</option><option value="full_time">Full-Time</option><option value="part_time">Part-Time</option><option value="contract">Contract</option><option value="internship">Internship</option></select></label>
+  <p class="muted" id="job-results" aria-live="polite" style="margin:0 0 8px">${jvar_ctx.countLabel} open roles</p>
+</div>
+<div class="el-cards"><g:no_escape>${jvar_ctx.jobCards}</g:no_escape></div>
 <div class="el-panel">
 <h2 id="application-form">Apply for a position</h2><p>Choose a role and attach your resume. We will keep your progress in this browser.</p><p class="eyebrow">Selected position</p><p style="margin-top:0"><strong id="selected-role-name">Choose below or use Apply on a job card</strong></p>
 <form method="post" action="x_1925675_employ_0_el_careers.do" onsubmit="return elFillResume();">
@@ -171,7 +285,7 @@
   <input type="hidden" name="resume_b64" id="resume_b64" value=""/>
   <input type="hidden" name="resume_name" id="resume_name" value=""/>
   <j:if test="${!jvar_ctx.isCandidate}">
-  <p>No account needed. Your application status is private to this browser session. Use a private browser, and keep this session to return to your application.</p>
+  <p class="muted">No account needed. Your application status is private to this browser session.</p>
   </j:if>
   <div class="form-grid">
   <j:if test="${!jvar_ctx.isCandidate}"><div><label class="el-l" for="full_name">Full name</label>
@@ -186,34 +300,18 @@
     <g:no_escape>${jvar_ctx.jobOptions}</g:no_escape>
   </select></div></div>
   <label class="el-l" for="resume_file">Resume (.txt or .pdf, max 200 KB)</label>
+  <p class="muted">We process the text of your resume for internal recruitment search and evaluation.</p>
   <input type="file" id="resume_file" accept=".txt,.pdf"/>
   <p id="upload-feedback" role="status" aria-live="polite"></p>
   <p><input class="el-btn" id="apply-submit" type="submit" value="Submit application"/></p>
 </form>
-<script>
-function elFillResume() {
-  var f=document.getElementById("resume_file"), feedback=document.getElementById("upload-feedback"), button=document.getElementById("apply-submit");
-  if (!f.files || !f.files.length) { feedback.textContent="Select your resume before submitting.";f.focus();return false; }
-  var file=f.files[0];
-  if (file.size > 204800) { feedback.textContent="This file exceeds 200 KB. Choose a smaller PDF or text file.";f.focus();return false; }
-  if (!/\.(pdf|txt)$/i.test(file.name)) { feedback.textContent="Choose a PDF or plain-text resume.";f.focus();return false; }
-  document.getElementById("resume_name").value=file.name;button.disabled=true;button.value="Uploading resume...";feedback.textContent="Preparing your resume. Keep this page open.";
-  var reader=new FileReader();
-  reader.onerror=function(){feedback.textContent="The file could not be read. Choose it again and retry. Your details have not been cleared.";button.disabled=false;button.value="Submit application";};
-  reader.onload=function(ev){var dataUrl=""+ev.target.result;document.getElementById("resume_b64").value=dataUrl.substring(dataUrl.indexOf(",")+1);feedback.textContent="Submitting your application...";f.form.submit();};
-  reader.readAsDataURL(file);return false;
-}
-</script>
+
 </div>
 </j:if>
 
 <p class="el-links"><a href="x_1925675_employ_0_el_status.do">My application status</a></p>
 </div>
-<script>
-document.querySelectorAll(".apply-role").forEach(function(a){a.addEventListener("click",function(){document.getElementById("job_id").value=a.getAttribute("data-job");var sn=document.getElementById("selected-role-name");if(sn){var card=a.closest(".job-card");sn.textContent=card?card.querySelector("h2").textContent:"";}});});
-document.getElementById("resume_file").addEventListener("change",function(){var f=this.files.length?this.files[0]:"";document.getElementById("upload-feedback").textContent=f?("Selected: "+f.name+" ("+Math.ceil(f.size/1024)+" KB)"):"";});
-document.getElementById("job-search").addEventListener("input",function(e){var q=e.target.value.toLowerCase().trim(),n=0;document.querySelectorAll(".job-card").forEach(function(c){var yes=c.getAttribute("data-search").indexOf(q)!==-1;c.hidden=!yes;if(yes)n++;});document.getElementById("job-results").textContent=n ? n+" matching roles" : "No matching roles. Try a different keyword.";});
-</script><g:no_escape>${jvar_ui.footer}</g:no_escape><script>document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});</script></div></body>
+<g:no_escape>${jvar_ui.footer}</g:no_escape></div></body>
 </html>
 </j:jelly>
 ]]></html>
@@ -223,13 +321,13 @@ document.getElementById("job-search").addEventListener("input",function(e){var q
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 06:22:54</sys_created_on>
         <sys_id>f98624f047dc53102c35dbe4116d43e5</sys_id>
-        <sys_mod_count>32</sys_mod_count>
+        <sys_mod_count>40</sys_mod_count>
         <sys_name>el_careers</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_f98624f047dc53102c35dbe4116d43e5</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-21 08:19:28</sys_updated_on>
+        <sys_updated_on>2026-12-07 01:00:04</sys_updated_on>
     </sys_ui_page>
 </record_update>

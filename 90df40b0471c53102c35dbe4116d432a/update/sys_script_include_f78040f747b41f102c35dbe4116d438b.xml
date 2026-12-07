@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElResumeExtraction</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Resume text extraction: TXT full extraction, PDF best-effort, stale-result protection, honest status marking.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElResumeExtraction</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElResumeExtraction = Class.create();
+ElResumeExtraction.prototype = {
+ P:'x_1925675_employ_0_',
+ MAX:8000,
+ MIN:40,
+ _decode64:function(b64){
+  var alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',text='',bits=0,buffer=0;
+  for(var n=0;n<b64.length;n++){var ch=b64.charAt(n);if(ch=='=')break;buffer=(buffer<<6)|alphabet.indexOf(ch);bits+=6;if(bits>=8){bits-=8;text+=String.fromCharCode((buffer>>bits)&255);}}
+  return text;
+ },
+ _utf8:function(s){
+  // Best-effort: keep printable ASCII + common UTF-8 decoded chars, strip control chars, keep newlines/tabs.
+  var out='';
+  for(var i=0;i<s.length;i++){
+   var c=s.charCodeAt(i);
+   if(c==10||c==13||c==9){out+=s.charAt(i);continue;}
+   if(c<32||c==127){out+=' ';continue;}
+   if(c<128){out+=s.charAt(i);continue;}
+   // UTF-8 multibyte
+   if(c>=194&&c<224&&i+1<s.length){var c2=s.charCodeAt(i+1);if((c2&192)==128){out+=String.fromCharCode(((c&31)<<6)|(c2&63));i++;continue;}}
+   if(c>=224&&c<240&&i+2<s.length){var d2=s.charCodeAt(i+1),d3=s.charCodeAt(i+2);if((d2&192)==128&&(d3&192)==128){out+=String.fromCharCode(((c&15)<<12)|((d2&63)<<6)|(d3&63));i+=2;continue;}}
+   out+=' ';
+  }
+  return out;
+ },
+ _clean:function(s){
+  s=this._utf8(s);
+  s=s.replace(/[ \t]+/g,' ').replace(/ *\r?\n */g,'\n').replace(/\n{3,}/g,'\n\n');
+  s=s.substring(0,this.MAX);
+  var last=s.charCodeAt(s.length-1);
+  if(last>=55296&&last<=56319)s=s.substring(0,s.length-1);
+  return s.trim();
+ },
+ _words:function(s){
+  var m=s.match(/[A-Za-z][A-Za-z0-9+#.\-]{1,}/g);
+  return m?m.length:0;
+ },
+ _pdfLiteral:function(t){
+  var out='';
+  for(var i=0;i<t.length;i++){
+   var ch=t.charAt(i);
+   if(ch=='\\'&&i+1<t.length){
+    var nx=t.charAt(i+1);
+    if(nx=='n'){out+='\n';i++;}else if(nx=='r'){i++;}else if(nx=='t'){out+=' ';i++;}
+    else if(nx=='('||nx==')'||nx=='\\'){out+=nx;i++;}
+    else if(nx>='0'&&nx<='7'){var oct=nx;var k=1;while(k<3&&i+1<t.length&&t.charAt(i+1)>='0'&&t.charAt(i+1)<='7'){oct+=t.charAt(i+1);i++;k++;}out+=String.fromCharCode(parseInt(oct,8)&255);}
+    else{out+=nx;i++;}
+   }else out+=ch;
+  }
+  return out;
+ },
+ _pdfExtract:function(raw){
+  var pieces=[];
+  // metadata
+  var mt=raw.match(/\/Title\s*\(([^)]{2,200})\)/);if(mt)pieces.push(this._pdfLiteral(mt[1]));
+  var ma=raw.match(/\/Author\s*\(([^)]{2,200})\)/);if(ma)pieces.push(this._pdfLiteral(ma[1]));
+  // text blocks
+  var bt=raw.match(/BT[\s\S]{1,20000}?ET/g);
+  if(bt){
+   for(var b=0;b<bt.length;b++){
+    var blk=bt[b];
+    var lits=blk.match(/\((?:[^()\\]|\\[\s\S])*\)\s*Tj/g);
+    if(lits)for(var l=0;l<lits.length;l++){pieces.push(this._pdfLiteral(lits[l].substring(1,lits[l].lastIndexOf(')'))));}
+    var tjs=blk.match(/\[(?:[^\[\]\\]|\\[\s\S])*\]\s*TJ/g);
+    if(tjs)for(var j=0;j<tjs.length;j++){
+     var arr=tjs[j];var inner=arr.match(/\((?:[^()\\]|\\[\s\S])*\)/g);
+     if(inner){var line='';for(var q=0;q<inner.length;q++){line+=this._pdfLiteral(inner[q].substring(1,inner[q].length-1));}pieces.push(line);}
+    }
+    pieces.push('\n');
+   }
+  }
+  return pieces.join(' ');
+ },
+ // Returns {status,text,error}
+ extractFromContent:function(name,raw){
+  if(!raw||raw.length<1)return {status:'failed',text:'',error:'The resume file could not be read.'};
+  if(/\.txt$/i.test(name)){
+   var t=this._clean(raw);
+   if(this._words(t)<5)return {status:'failed',text:'',error:'The text resume has no readable content.'};
+   return {status:'done',text:t,error:''};
+  }
+  if(/\.pdf$/i.test(name)){
+   var p=this._clean(this._pdfExtract(raw));
+   var w=this._words(p);
+   if(w>=this.MIN)return {status:(p.length>=400?'done':'partial'),text:p,error:p.length<400?'Only part of the PDF text could be read; the original file is the source of truth.':''};
+   if(w>=8)return {status:'partial',text:p,error:'Only part of the PDF text could be read; the original file is the source of truth.'};
+   return {status:'failed',text:'',error:'This PDF is compressed or image-based, so its text could not be read here. The original file remains attached.'};
+  }
+  return {status:'failed',text:'',error:'Unsupported resume file type.'};
+ },
+ // Extract from the application's current resume attachment. Returns the saved status.
+ extractForApplication:function(appId){
+  var app=new GlideRecord(this.P+'application');if(!app.get(appId))return 'failed';
+  var sa=new GlideSysAttachment();
+  var atts=sa.getAttachments(this.P+'application',appId);
+  var attId='',attName='';
+  while(atts.next()){
+   var fn=''+atts.getValue('file_name');
+   if(/\.(txt|pdf)$/i.test(fn)){attId=''+atts.getUniqueValue();attName=fn;}
+  }
+  if(!attId)return 'failed';
+  if((''+app.getValue('u_resume_attachment_id'))==attId&&(''+app.getValue('u_resume_extraction_status'))!='pending'&&(''+app.getValue('u_resume_extraction_status'))!='')
+   return ''+app.getValue('u_resume_extraction_status');
+  app.setValue('u_resume_extraction_status','pending');app.setValue('u_resume_attachment_id',attId);app.update();
+  var raw='';
+  try{var ar=new GlideRecord('sys_attachment');if(ar.get(attId)){raw=''+sa.getContent(ar);}}catch(e1){raw='';}
+  if(!raw){
+   return this._save(app,appId,attId,{status:'failed',text:'',error:'The resume file could not be read for extraction.'});
+  }
+  return this._save(app,appId,attId,this.extractFromContent(attName,raw));
+ },
+ _save:function(app,appId,attId,res){
+  // stale guard: re-read and confirm attId is still the current resume
+  var fresh=new GlideRecord(this.P+'application');if(!fresh.get(appId))return 'failed';
+  var sa=new GlideSysAttachment();var atts=sa.getAttachments(this.P+'application',appId);var latest='';
+  while(atts.next()){var fn=''+atts.getValue('file_name');if(/\.(txt|pdf)$/i.test(fn))latest=''+atts.getUniqueValue();}
+  if(latest!=attId)return 'stale';
+  fresh.setValue('u_resume_extraction_status',res.status);
+  fresh.setValue('u_resume_text',res.text);
+  fresh.setValue('u_resume_extraction_error',res.error);
+  fresh.setValue('u_resume_attachment_id',attId);
+  fresh.setValue('u_resume_extracted_on',new GlideDateTime());
+  fresh.update();
+  return res.status;
+ },
+ // Used by the careers flow right after upload: raw b64 is already at hand there.
+ extractFromUpload:function(appId,attId,name,b64){
+  var res;
+  try{res=this.extractFromContent(name,this._decode64(b64));}
+  catch(e){res={status:'failed',text:'',error:'The resume text could not be extracted.'};}
+  var app=new GlideRecord(this.P+'application');if(!app.get(appId))return res.status;
+  return this._save(app,appId,attId,res);
+ },
+ type:'ElResumeExtraction'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 07:50:12</sys_created_on>
+        <sys_id>f78040f747b41f102c35dbe4116d438b</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElResumeExtraction</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_f78040f747b41f102c35dbe4116d438b</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-03 07:56:26</sys_updated_on>
+    </sys_script_include>
+</record_update>
