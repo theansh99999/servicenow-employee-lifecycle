@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script><![CDATA[addLoadEvent(function(){
+document.querySelectorAll("table").forEach(function(t){var hs=Array.from(t.querySelectorAll("th")).map(function(h){return h.textContent;});t.querySelectorAll("tr").forEach(function(r){Array.from(r.querySelectorAll("td")).forEach(function(c,i){c.setAttribute("data-label",hs[i] || "");});});});
+});]]></client_script>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_1925675_employ_0_el_notifications.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:g2="null" xmlns:g3="null">
+<g:evaluate var="jvar_c" object="true">
+var ux=new ElExperience();
+var c={rows:"",total:0,page:1,pages:1,q:"",type:"",pager:"",topts:"",staff:false,hasFilter:false};
+c.staff=gs.hasRole("admin")||gs.hasRole("x_1925675_employ_0.hr")||gs.hasRole("x_1925675_employ_0.it");
+if(c.staff){
+ c.q=""+(RP.getParameterValue("q")||"");
+ c.type=""+(RP.getParameterValue("type")||"");
+ c.hasFilter=(c.q!=""||c.type!="");
+ c.page=Math.max(1,parseInt(""+(RP.getParameterValue("page")||"1"),10)||1);
+ function addFilters(n){
+  if(c.type)n.addQuery("u_type",c.type);
+  if(c.q){var qc=n.addQuery("u_recipient","CONTAINS",c.q);qc.addOrCondition("u_subject","CONTAINS",c.q);qc.addOrCondition("u_body","CONTAINS",c.q);}
+ }
+ var ta=new GlideAggregate("x_1925675_employ_0_notification_log");ta.groupBy("u_type");ta.query();
+ var seen={};
+ while(ta.next()){var tv=""+ta.getValue("u_type");if(tv&amp;&amp;!seen[tv]){seen[tv]=1;c.topts+="&lt;option value='"+ux.esc(tv)+"'"+(c.type==tv?" selected='selected'":"")+"&gt;"+ux.esc(tv)+"&lt;/option&gt;";}}
+ var ga=new GlideRecord("x_1925675_employ_0_notification_log");addFilters(ga);ga.query();c.total=ga.getRowCount();
+ c.pages=Math.max(1,Math.ceil(c.total/10));
+ if(c.page&gt;c.pages)c.page=c.pages;
+ var n=new GlideRecord("x_1925675_employ_0_notification_log");addFilters(n);
+ n.orderByDesc("sys_created_on");n.orderByDesc("sys_id");
+ n.query();
+ var skip=(c.page-1)*10,taken=0,seenRows=0;
+ function mask(s){return (""+(s||"")).replace(/token=[0-9a-f]+/gi,"token=(one-time-link)");}
+ while(n.next()){
+  seenRows++;if(seenRows&lt;=skip)continue;if(taken&gt;=10)break;taken++;
+  c.rows+="&lt;tr&gt;&lt;td&gt;"+ux.esc(""+n.getValue("sys_created_on"))+"&lt;/td&gt;&lt;td&gt;"+ux.esc(n.getValue("u_recipient"))+"&lt;/td&gt;&lt;td&gt;&lt;span class='badge'&gt;"+ux.esc(n.getDisplayValue("u_type"))+"&lt;/span&gt;&lt;/td&gt;&lt;td&gt;"+ux.esc(n.getValue("u_subject"))+"&lt;/td&gt;&lt;td&gt;"+ux.esc(mask(n.getValue("u_body")))+"&lt;/td&gt;&lt;/tr&gt;";
+ }
+ if(!c.rows)c.rows="&lt;tr&gt;&lt;td colspan='5' class='empty'&gt;No notifications match this view.&lt;/td&gt;&lt;/tr&gt;";
+ var base="x_1925675_employ_0_el_notifications.do?1=1";
+ if(c.q)base+="&amp;amp;q="+encodeURIComponent(c.q);
+ if(c.type)base+="&amp;amp;type="+encodeURIComponent(c.type);
+ if(c.page&gt;1)c.pager+="&lt;a class='button secondary' href='"+base+"&amp;amp;page="+(c.page-1)+"'&gt;Previous&lt;/a&gt; ";
+ c.pager+="&lt;span class='muted'&gt; Page "+c.page+" of "+c.pages+" &lt;/span&gt; ";
+ if(c.page&lt;c.pages)c.pager+="&lt;a class='button secondary' href='"+base+"&amp;amp;page="+(c.page+1)+"'&gt;Next&lt;/a&gt;";
+}
+c;
+</g:evaluate>
+<g:evaluate var="jvar_ui" object="true">var u=new ElExperience();({css:u.css(),header:u.header("notifications"),footer:u.footer()});</g:evaluate><html>
+<head><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Notification outbox | Employee Lifecycle</title><g:no_escape>${jvar_ui.css}</g:no_escape></head>
+<body><div class="el-app"><g:no_escape>${jvar_ui.header}</g:no_escape>
+<main><div class="el-wrap">
+<j:if test="${!jvar_c.staff}">
+<section class="el-empty"><p class="eyebrow">Notifications</p><h2>Staff access required</h2><p>The notification outbox is available to HR and IT staff.</p></section>
+</j:if>
+<j:if test="${jvar_c.staff}">
+<div class="page-heading"><div><p class="eyebrow">Communications</p><h1>Notification outbox</h1><p class="subtitle">Every notification the app records, newest first. One-time setup links are hidden from staff views.</p></div></div>
+<form class="toolbar" method="get" action="x_1925675_employ_0_el_notifications.do">
+<label>Search<input type="text" name="q" value="${jvar_c.q}" placeholder="Recipient, subject or body"/></label>
+<label>Type<select name="type"><option value="">All types</option><g:no_escape>${jvar_c.topts}</g:no_escape></select></label>
+<div class="inline-actions"><button type="submit">Apply</button><j:if test="${jvar_c.hasFilter}"><a class="button secondary" href="x_1925675_employ_0_el_notifications.do">Reset</a></j:if></div>
+</form>
+<section class="card">
+<p class="el-count">${jvar_c.total} notifications</p>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Recipient</th><th>Type</th><th>Subject</th><th>Body</th></tr></thead><tbody><g:no_escape>${jvar_c.rows}</g:no_escape></tbody></table></div>
+<div class="pagination"><g:no_escape>${jvar_c.pager}</g:no_escape></div>
+</section>
+</j:if>
+</div></main>
+<g:no_escape>${jvar_ui.footer}</g:no_escape>
+
+</div></body></html>
+</j:jelly>
+]]></html>
+        <name>el_notifications</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 05:26:48</sys_created_on>
+        <sys_id>ebbf9f2b47b01f102c35dbe4116d439b</sys_id>
+        <sys_mod_count>6</sys_mod_count>
+        <sys_name>el_notifications</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_ui_page_ebbf9f2b47b01f102c35dbe4116d439b</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-07 00:45:31</sys_updated_on>
+    </sys_ui_page>
+</record_update>

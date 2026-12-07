@@ -5,209 +5,212 @@
         <description/>
         <direct>true</direct>
         <endpoint>x_1925675_employ_0_el_onboarding.do</endpoint>
-        <html>&lt;?xml version="1.0" encoding="utf-8" ?&gt;&#13;
-&lt;j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide"&gt;&#13;
-&lt;g:evaluate var="jvar_c" object="true"&gt;&lt;![CDATA[&#13;
-var c={allowed:false,body:"",msg:"",err:false};&#13;
-try{&#13;
-var P='x_1925675_employ_0_';&#13;
-var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr');&#13;
-var it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');&#13;
-var cand=gs.hasRole('x_1925675_employ_0.candidate');&#13;
-var staff=hr||it;&#13;
-c.allowed=staff||cand;&#13;
-c.title=staff?'Employee onboarding':'My onboarding';c.sub=staff?'New joiners, IT provisioning and day-1 readiness.':'Your joining details, IT setup and day-1 readiness.';c.btns=staff?'&lt;p style="margin:0"&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_dashboard.do"&gt;HR / IT dashboard&lt;/a&gt; &lt;a class="button secondary" href="x_1925675_employ_0_el_onboarding.do?show_fixtures=1"&gt;Include diagnostic history&lt;/a&gt;&lt;/p&gt;':'&lt;p style="margin:0"&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_status.do"&gt;My applications&lt;/a&gt;&lt;/p&gt;';&#13;
-if(!c.allowed)throw new Error('Onboarding access denied');&#13;
-var ux=new ElExperience();function esc(s){return ux.esc(s);}&#13;
-var PAGE=10;&#13;
-function prm(n){var v=RP.getParameterValue(n);return v?(''+v):'';}&#13;
-function today(){return (''+new GlideDateTime().getDisplayValueInternal()).substring(0,10);}&#13;
-function shift(ds,n){var t=ds.split('-');var d=new Date(Date.UTC(parseInt(t[0],10),parseInt(t[1],10)-1,parseInt(t[2],10)+n));return d.toISOString().substring(0,10);}&#13;
-function dayDiff(a,b){var x=a.split('-'),y=b.split('-');return Math.round((Date.UTC(+x[0],+x[1]-1,+x[2])-Date.UTC(+y[0],+y[1]-1,+y[2]))/86400000);}&#13;
-var TODAY=today();var D3=shift(TODAY,3),D10=shift(TODAY,10);&#13;
-var SLA={welcome:0,account:3,device:1};var SLAN={welcome:'on joining day',account:'3 days before joining',device:'1 day before joining'};var qr=[];c.diag=gs.hasRole('admin')?'&lt;g:no_escape&gt;${jvar_c.diag}&lt;/g:no_escape&gt;':'';&#13;
-function quick(appId){&#13;
- var svc=new ElOnboardingDemo();var out=[];var note=prm('note').trim().substring(0,300);&#13;
- var ap=new GlideRecord(P+'application');if(!ap.get(appId)||ap.getValue('u_stage')!='joined')throw new Error('Joining required');&#13;
- var tk=new GlideRecord(P+'onboarding_task');tk.addQuery('u_application',appId);tk.addQuery('u_status','pending');tk.query();var tasks={};&#13;
- while(tk.next()){var kk=(''+tk.getValue('u_key')).split(':')[1];tasks[kk]={id:''+tk.getUniqueValue(),team:''+tk.getValue('u_team')};}&#13;
- var order=['account','device','welcome'];&#13;
- for(var oi=0;oi&lt;order.length;oi++){var key=order[oi];if(prm('sel_'+key)!='1'||!tasks[key])continue;&#13;
-  if(tasks[key].team=='HR'?!hr:!it){out.push([key,false,'Not allowed for your role']);continue;}&#13;
-  try{&#13;
-   if(key=='account'){var cr0=new GlideRecord(P+'candidate');var hasU=cr0.get(ap.getValue('u_candidate'))&amp;&amp;cr0.getValue('u_user');if(!hasU&amp;&amp;prm('acct_confirm')!='1')throw new Error('Tick the account confirmation');var r=svc.createAccount(appId);out.push([key,true,r.existing?('Existing account '+r.username+' confirmed.'):('Account '+r.username+' created. Password reset at first login.')]);}&#13;
-   else if(key=='device'){var sr=prm('serial').trim().toUpperCase();if(!sr)throw new Error('Enter the laptop serial number');svc.complete(tasks[key].id,'Laptop assigned: '+sr+(note?'. '+note:''),sr);out.push([key,true,'Laptop '+sr+' assigned']);}&#13;
-   else{if(prm('hr_1')!='1'||prm('hr_2')!='1'||prm('hr_3')!='1')throw new Error('Tick all three HR checklist items');svc.complete(tasks[key].id,'HR welcome checklist done: orientation, policies and documents verified.'+(note?' '+note:''),'');out.push([key,true,'HR welcome checklist completed']);}&#13;
-  }catch(e){var m=(e.message||(''+e));if(m.indexOf('valid serial')&gt;=0)m='Enter a valid serial number (letters, numbers, dashes, 4 to 60 characters).';if(m.indexOf('Serial already')&gt;=0)m='This serial is already assigned. Use a different serial.';out.push([key,false,m]);}&#13;
- }&#13;
- if(!out.length)out.push(['none',false,'Nothing was selected']);&#13;
- return out;&#13;
-}&#13;
-var action=prm('sysparm_action');&#13;
-// ---- actions&#13;
-if(action=='recount_all'){var tk0=''+gs.getSession().getClientData('el_onboard_csrf');gs.getSession().putClientData('el_onboard_csrf','');if(!tk0||tk0!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');if(!gs.hasRole('admin'))throw new Error('Admin only');c.msg='Recalculated open-task counts for '+new ElOnboardingDemo().recountAll()+' joiners.';}&#13;
-if(action=='quick_complete'){var tkq=''+gs.getSession().getClientData('el_onboard_csrf');gs.getSession().putClientData('el_onboard_csrf','');if(!tkq||tkq!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');if(!staff)throw new Error('HR or IT required');qr=quick(prm('app_id'));}&#13;
-if(action=='complete'||action=='create_account'){&#13;
- var token=''+gs.getSession().getClientData('el_onboard_csrf');&#13;
- gs.getSession().putClientData('el_onboard_csrf','');&#13;
- if(!token||token!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');&#13;
- if(!staff)throw new Error('HR or IT required');&#13;
- var svc=new ElOnboardingDemo();&#13;
- if(action=='complete'){svc.complete(prm('task_id'),prm('evidence'),prm('serial'));c.msg='Task completed.';}&#13;
- else{var res=svc.createAccount(prm('app_id'));c.msg='User account '+res.username+' created. Password reset is required at first login. No password was generated or stored; credential delivery is recorded in the activity log.';}&#13;
-}&#13;
-var token2=GlideSecureRandomUtil.getSecureRandomString(32);gs.getSession().putClientData('el_onboard_csrf',token2);&#13;
-// ---- params&#13;
-var q=prm('q').substring(0,60),tab=prm('tab')||'new',pr=prm('pr'),dept=prm('dept').substring(0,60),jd=prm('jd'),acct=prm('acct');&#13;
-var pg=parseInt(prm('pg')||'1',10);if(!(pg&gt;0))pg=1;&#13;
-var joiner=/^[a-f0-9]{32}$/.test(prm('joiner'))?prm('joiner'):'';&#13;
-var fx=staff&amp;&amp;prm('show_fixtures')=='1';&#13;
-function href(over){var o={q:q,tab:tab,pr:pr,dept:dept,jd:jd,acct:acct,pg:pg,joiner:joiner,show_fixtures:fx?'1':''};for(var k in over)o[k]=over[k];var s=[];for(var k2 in o){if(o[k2]!==''&amp;&amp;o[k2]!==null&amp;&amp;o[k2]!==undefined&amp;&amp;!(k2=='pg'&amp;&amp;(''+o[k2])=='1')&amp;&amp;!(k2=='tab'&amp;&amp;o[k2]=='new'))s.push(k2+'='+encodeURIComponent(o[k2]));}return 'x_1925675_employ_0_el_onboarding.do'+(s.length?'?'+s.join('&amp;amp;'):'');}&#13;
-var itOnly=it&amp;&amp;!hr;var itPend='00000000000000000000000000000000';&#13;
-if(itOnly){var ipg=new GlideRecord(P+'onboarding_task');ipg.addQuery('u_team','IT');ipg.addQuery('u_status','pending');ipg.addEncodedQuery('u_keyNOT LIKE:access');ipg.addQuery('u_application.u_stage','joined');ipg.query();var ipl=[],ips={};while(ipg.next()){var ia=''+ipg.getValue('u_application');if(!ips[ia]){ips[ia]=1;ipl.push(ia);}}if(ipl.length)itPend=ipl.join(',');}&#13;
-function opn(gr,has){if(itOnly)gr.addQuery('sys_id',has?'IN':'NOT IN',itPend);else gr.addQuery('u_open_tasks',has?'&gt;':'=',has?0:0);}&#13;
-function base(gr,withFilters){&#13;
- gr.addQuery('u_stage','IN',itOnly?'joined':'joined,offer');gr.addNotNullQuery('u_joining_date');&#13;
- if(!staff)gr.addQuery('u_candidate.u_user',gs.getUserID());&#13;
- if(!fx){var fn=['Demo Candidate','Admin Session Assessment','QA Upload Recovery','Guest Applicant 20261116'],fm=['fixture','regression','diagnostic','probe'];for(var fi=0;fi&lt;fn.length;fi++)gr.addQuery('u_candidate.u_name','NOT LIKE',fn[fi]);for(var fj=0;fj&lt;fm.length;fj++)gr.addQuery('u_status_detail','NOT LIKE',fm[fj]);}&#13;
- if(!withFilters)return;&#13;
- if(tab=='new'){if(itOnly)opn(gr,true);else{var c1=gr.addQuery('u_stage','offer');c1.addOrCondition('u_open_tasks','&gt;',0);}}&#13;
- if(tab=='done'){gr.addQuery('u_stage','joined');opn(gr,false);}&#13;
- if(pr=='critical'){gr.addQuery('u_stage','joined');opn(gr,true);}&#13;
- else if(pr=='completed'){gr.addQuery('u_stage','joined');opn(gr,false);}&#13;
- else if(pr=='high'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&lt;=',D3);}&#13;
- else if(pr=='medium'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&gt;',D3);gr.addQuery('u_joining_date','&lt;=',D10);}&#13;
- else if(pr=='low'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&gt;',D10);}&#13;
- if(dept)gr.addQuery('u_job.u_department',dept);&#13;
- if(jd=='today')gr.addQuery('u_joining_date',TODAY);&#13;
- else if(jd=='week'){gr.addQuery('u_joining_date','&gt;=',TODAY);gr.addQuery('u_joining_date','&lt;=',shift(TODAY,7));}&#13;
- else if(jd=='month'){gr.addQuery('u_joining_date','&gt;=',TODAY);gr.addQuery('u_joining_date','&lt;=',shift(TODAY,30));}&#13;
- else if(jd=='past'){gr.addQuery('u_joining_date','&lt;',TODAY);}&#13;
- if(acct=='yes')gr.addQuery('u_candidate.u_user','!=','');&#13;
- else if(acct=='no')gr.addQuery('u_candidate.u_user','');&#13;
- if(q){var s1=gr.addQuery('u_candidate.u_name','CONTAINS',q);s1.addOrCondition('u_candidate.u_email','CONTAINS',q);s1.addOrCondition('u_job.u_title','CONTAINS',q);s1.addOrCondition('u_job.u_department','CONTAINS',q);if(/^[a-f0-9]{4,32}$/i.test(q))s1.addOrCondition('sys_id','STARTSWITH',q.toLowerCase());}&#13;
-}&#13;
-function count(withFilters,extra){var ga=new GlideAggregate(P+'application');base(ga,withFilters);if(extra)extra(ga);ga.addAggregate('COUNT');ga.query();return ga.next()?parseInt(ga.getAggregate('COUNT'),10):0;}&#13;
-if(itOnly&amp;&amp;itPend!='00000000000000000000000000000000'){var bg=new GlideRecord(P+'application');base(bg,false);bg.addQuery('sys_id','IN',itPend);bg.query();var bl=[];while(bg.next())bl.push(''+bg.getUniqueValue());itPend=bl.length?bl.join(','):'00000000000000000000000000000000';}&#13;
-// ---- KPIs (aggregate only)&#13;
-var kTotal=count(false),kNew=count(false,function(g){if(itOnly)opn(g,true);else{var c2=g.addQuery('u_stage','offer');c2.addOrCondition('u_open_tasks','&gt;',0);}});&#13;
-var kOver=0;for(var sk in SLA){var oa=new GlideAggregate(P+'onboarding_task');oa.addQuery('u_status','pending');if(!staff)oa.addQuery('u_application.u_candidate.u_user',gs.getUserID());if(itOnly)oa.addQuery('u_team','IT');oa.addQuery('u_key','ENDSWITH',':'+sk);oa.addQuery('u_application.u_stage','joined');oa.addQuery('u_application.u_joining_date','&lt;',shift(TODAY,SLA[sk]));oa.addAggregate('COUNT');oa.query();if(oa.next())kOver+=parseInt(oa.getAggregate('COUNT'),10);}&#13;
-var kCrit=count(false,function(g){g.addQuery('u_stage','joined');opn(g,true);});&#13;
-var kReady=count(false,function(g){g.addQuery('u_stage','joined');opn(g,false);});&#13;
-var kTasks=0;var ta=new GlideAggregate(P+'onboarding_task');ta.addQuery('u_status','pending');if(!staff)ta.addQuery('u_application.u_candidate.u_user',gs.getUserID());if(itOnly){ta.addQuery('u_team','IT');ta.addQuery('u_application','IN',itPend);}ta.addEncodedQuery('u_keyNOT LIKE:access');ta.addAggregate('COUNT');if(!(itOnly&amp;&amp;itPend=='00000000000000000000000000000000')){ta.query();if(ta.next())kTasks=parseInt(ta.getAggregate('COUNT'),10);}&#13;
-// ---- list&#13;
-var total=count(true);var pages=Math.max(1,Math.ceil(total/PAGE));if(pg&gt;pages)pg=pages;&#13;
-var g=new GlideRecord(P+'application');base(g,true);&#13;
-if(tab=='new')g.orderBy('u_joining_date');else g.orderByDesc('u_joining_date');&#13;
-g.chooseWindow((pg-1)*PAGE,pg*PAGE);g.query();&#13;
-var rows=[],ids=[];while(g.next()){rows.push({id:''+g.getUniqueValue(),stage:''+g.getValue('u_stage'),jd:''+g.getValue('u_joining_date'),cand:''+g.getValue('u_candidate'),job:''+g.getValue('u_job')});ids.push(''+g.getUniqueValue());}&#13;
-var tc={};if(ids.length){var ga2=new GlideAggregate(P+'onboarding_task');ga2.addQuery('u_application','IN',ids.join(','));if(itOnly)ga2.addQuery('u_team','IT');ga2.addEncodedQuery('u_keyNOT LIKE:access');ga2.addAggregate('COUNT');ga2.groupBy('u_application');ga2.groupBy('u_status');ga2.query();while(ga2.next()){var a=''+ga2.getValue('u_application');if(!tc[a])tc[a]={p:0,d:0};if(''+ga2.getValue('u_status')=='pending')tc[a].p+=parseInt(ga2.getAggregate('COUNT'),10);else tc[a].d+=parseInt(ga2.getAggregate('COUNT'),10);}}&#13;
-function nz(v){return (v===null||v===undefined)?'':''+v;}&#13;
-function info(r){&#13;
- var cr=new GlideRecord(P+'candidate');var name='Candidate',email='',user='';if(cr.get(r.cand)){name=nz(cr.getValue('u_name'));email=nz(cr.getValue('u_email'));user=nz(cr.getValue('u_user'));}&#13;
- var jr=new GlideRecord(P+'job');var title='',dp='';if(jr.get(r.job)){title=nz(jr.getValue('u_title'));dp=nz(jr.getValue('u_department'));}&#13;
- var t=tc[r.id]||{p:0,d:0};var tot=t.p+t.d;var days=dayDiff(r.jd,TODAY);var prio,pc,note;&#13;
- if(r.stage=='joined'){if(t.p&gt;0){prio='Critical';pc='crit';note='Joined, '+t.p+' task'+(t.p&gt;1?'s':'')+' pending';}else{prio='Completed';pc='done';note='Joined '+r.jd;}}&#13;
- else{if(days&lt;=3){prio='High';pc='high';}else if(days&lt;=10){prio='Medium';pc='med';}else{prio='Low';pc='low';}note=days&lt;0?'Start date passed, joining not confirmed':(days==0?'Starts today':'In '+days+' day'+(days&gt;1?'s':''));}&#13;
- var ready=r.stage=='joined'?(tot?Math.round(100*t.d/tot):100):0;&#13;
- return {name:name,email:email,user:user,title:title,dept:dp,t:t,tot:tot,prio:prio,pc:pc,note:note,ready:ready,code:r.id.substring(0,8).toUpperCase()};&#13;
-}&#13;
-var tr='';&#13;
-for(var i=0;i&lt;rows.length;i++){var r=rows[i],x=info(r);&#13;
- tr+='&lt;tr&gt;&lt;td&gt;&lt;b&gt;'+esc(x.name)+'&lt;/b&gt;&lt;small&gt;'+esc(x.email)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;'+x.code+'&lt;/td&gt;&lt;td&gt;'+esc(x.title||'-')+'&lt;small&gt;'+esc(x.dept)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;'+esc(r.jd)+'&lt;small&gt;'+esc(x.note)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;&lt;span class="b '+x.pc+'"&gt;'+x.prio.toUpperCase()+'&lt;/span&gt;&lt;/td&gt;&lt;td&gt;'+(r.stage=='joined'?'&lt;span class="bar"&gt;&lt;i style="width:'+x.ready+'%"&gt;&lt;/i&gt;&lt;/span&gt;'+x.t.d+'/'+x.tot:'-')+'&lt;/td&gt;&lt;td&gt;'+(r.stage=='joined'?x.ready+'%':'-')+'&lt;/td&gt;&lt;td&gt;'+(x.user?'Created':'Not created')+'&lt;/td&gt;&lt;td&gt;&lt;a class="vlink" href="'+href({joiner:r.id})+'"&gt;View 360&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;';}&#13;
-if(!tr)tr='&lt;tr&gt;&lt;td colspan="9" class="empty"&gt;'+(q||pr||dept||jd||acct?'No joiners match these filters. &lt;a href="'+href({q:'',pr:'',dept:'',jd:'',acct:'',pg:1,joiner:''})+'"&gt;Clear filters&lt;/a&gt;':'No joiners here yet. Joiners appear once an offer is accepted and a start date is scheduled.')+'&lt;/td&gt;&lt;/tr&gt;';&#13;
-// ---- filter form + chips&#13;
-var depts=[];var da=new GlideAggregate(P+'job');da.addAggregate('COUNT');da.groupBy('u_department');da.query();while(da.next()){var dv=''+da.getValue('u_department');if(dv)depts.push(dv);}depts.sort();&#13;
-function sel(name,cur,opts){var o='&lt;select name="'+name+'" onchange="this.form.submit()"&gt;';for(var i=0;i&lt;opts.length;i++){o+='&lt;option value="'+esc(opts[i][0])+'"'+(opts[i][0]==cur?' selected="selected"':'')+'&gt;'+esc(opts[i][1])+'&lt;/option&gt;';}return o+'&lt;/select&gt;';}&#13;
-var dOpts=[['','Department: all']];for(var di=0;di&lt;depts.length;di++)dOpts.push([depts[di],depts[di]]);&#13;
-var form='&lt;form method="get" class="fbar" action="x_1925675_employ_0_el_onboarding.do"&gt;&lt;input type="hidden" name="tab" value="'+esc(tab)+'"/&gt;'+(fx?'&lt;input type="hidden" name="show_fixtures" value="1"/&gt;':'')+'&lt;input class="srch" type="search" name="q" maxlength="60" value="'+esc(q)+'" placeholder="Search name, email, application ID, role or department"/&gt;&lt;button type="submit"&gt;Search&lt;/button&gt;&lt;div class="filters"&gt;'&#13;
- +sel('dept',dept,dOpts)+sel('pr',pr,[['','Priority: all'],['critical','Critical'],['high','High'],['medium','Medium'],['low','Low'],['completed','Completed']])&#13;
- +sel('jd',jd,[['','Joining: any time'],['today','Today'],['week','Next 7 days'],['month','Next 30 days'],['past','Start date passed']])&#13;
- +sel('acct',acct,[['','Account: any'],['yes','Created'],['no','Not created']])+'&lt;a class="clr" href="'+href({q:'',pr:'',dept:'',jd:'',acct:'',pg:1,joiner:''})+'"&gt;Clear all&lt;/a&gt;&lt;/div&gt;&lt;/form&gt;';&#13;
-var chips='';var cl=[['q',q,'Search: '],['pr',pr,'Priority: '],['dept',dept,'Department: '],['jd',jd,'Joining: '],['acct',acct,'Account: ']];&#13;
-for(var ci=0;ci&lt;cl.length;ci++){if(cl[ci][1]){var ov={pg:1,joiner:''};ov[cl[ci][0]]='';chips+='&lt;a class="chip" href="'+href(ov)+'"&gt;'+esc(cl[ci][2]+cl[ci][1])+' &amp;#10005;&lt;/a&gt;';}}&#13;
-// ---- pager&#13;
-var pager='&lt;div class="foot"&gt;&lt;span&gt;Showing '+(total?((pg-1)*PAGE+1):0)+'-'+Math.min(pg*PAGE,total)+' of '+total+' &amp;#183; '+PAGE+' per page'+(tab=='new'?' &amp;#183; most urgent first':'')+'&lt;/span&gt;&lt;span class="pgs"&gt;';&#13;
-pager+=pg&gt;1?'&lt;a href="'+href({pg:pg-1,joiner:''})+'"&gt;Previous&lt;/a&gt;':'&lt;span class="dis"&gt;Previous&lt;/span&gt;';&#13;
-var lo=Math.max(1,pg-2),hi=Math.min(pages,pg+2);for(var pi=lo;pi&lt;=hi;pi++){pager+=pi==pg?'&lt;b class="cur"&gt;'+pi+'&lt;/b&gt;':'&lt;a href="'+href({pg:pi,joiner:''})+'"&gt;'+pi+'&lt;/a&gt;';}&#13;
-pager+=pg&lt;pages?'&lt;a href="'+href({pg:pg+1,joiner:''})+'"&gt;Next&lt;/a&gt;':'&lt;span class="dis"&gt;Next&lt;/span&gt;';pager+='&lt;/span&gt;&lt;/div&gt;';&#13;
-var tabs='&lt;div class="tabs"&gt;&lt;a'+(tab=='new'?' class="on"':'')+' href="'+href({tab:'new',pg:1,joiner:''})+'"&gt;New joiners ('+kNew+')&lt;/a&gt;&lt;a'+(tab=='all'?' class="on"':'')+' href="'+href({tab:'all',pg:1,joiner:''})+'"&gt;All ('+kTotal+')&lt;/a&gt;&lt;a'+(tab=='done'?' class="on"':'')+' href="'+href({tab:'done',pg:1,joiner:''})+'"&gt;Completed ('+kReady+')&lt;/a&gt;&lt;/div&gt;';&#13;
-var kp='&lt;div class="kpis"&gt;&lt;a class="k" href="'+href({tab:'all',pr:'',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kTotal+'&lt;/b&gt;&lt;small&gt;Total joiners&lt;/small&gt;&lt;/a&gt;&lt;a class="k" href="'+href({tab:'new',pr:'',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kNew+'&lt;/b&gt;&lt;small&gt;New joiners&lt;/small&gt;&lt;/a&gt;&lt;div class="k"&gt;&lt;b&gt;'+kTasks+'&lt;/b&gt;&lt;small&gt;Pending tasks&lt;/small&gt;&lt;/div&gt;&lt;div class="k'+(kOver?' r':'')+'"&gt;&lt;b&gt;'+kOver+'&lt;/b&gt;&lt;small&gt;Overdue vs SLA&lt;/small&gt;&lt;/div&gt;&lt;a class="k r" href="'+href({tab:'all',pr:'critical',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kCrit+'&lt;/b&gt;&lt;small&gt;Critical (joined, tasks open)&lt;/small&gt;&lt;/a&gt;&lt;a class="k" href="'+href({tab:'all',pr:'completed',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kReady+'&lt;/b&gt;&lt;small&gt;Fully onboarded&lt;/small&gt;&lt;/a&gt;&lt;/div&gt;';&#13;
-// ---- drawer&#13;
-var drawer='';&#13;
-if(joiner){&#13;
- var ar=new GlideRecord(P+'application');&#13;
- if(ar.get(joiner)&amp;&amp;(staff||(''+ar.u_candidate.u_user)==gs.getUserID())&amp;&amp;!(itOnly&amp;&amp;(''+ar.getValue('u_stage'))!='joined')){&#13;
-  var rr={id:joiner,stage:''+ar.getValue('u_stage'),jd:''+ar.getValue('u_joining_date'),cand:''+ar.getValue('u_candidate'),job:''+ar.getValue('u_job')};&#13;
-  var tc2=new GlideAggregate(P+'onboarding_task');tc2.addQuery('u_application',joiner);if(itOnly)tc2.addQuery('u_team','IT');tc2.addEncodedQuery('u_keyNOT LIKE:access');tc2.addAggregate('COUNT');tc2.groupBy('u_status');tc2.query();tc[joiner]={p:0,d:0};while(tc2.next()){if(''+tc2.getValue('u_status')=='pending')tc[joiner].p+=parseInt(tc2.getAggregate('COUNT'),10);else tc[joiner].d+=parseInt(tc2.getAggregate('COUNT'),10);}&#13;
-  var x2=info(rr);&#13;
-  var dr='&lt;div class="dim"&gt;&lt;/div&gt;&lt;aside class="drawer" role="dialog" aria-label="Joiner details"&gt;&lt;a class="close" href="'+href({joiner:''})+'"&gt;Close &amp;#10005;&lt;/a&gt;&lt;h2&gt;'+esc(x2.name)+'&lt;/h2&gt;&lt;p class="muted"&gt;'+x2.code+' &amp;#183; '+esc(x2.title)+' &amp;#183; '+esc(x2.dept)+'&lt;/p&gt;&lt;p&gt;&lt;span class="b '+x2.pc+'"&gt;'+x2.prio.toUpperCase()+'&lt;/span&gt; &amp;#160; '+(rr.stage=='joined'?x2.ready+'% ready for day 1':'Joining not confirmed yet')+'&lt;/p&gt;';&#13;
-  dr+='&lt;section&gt;&lt;h4&gt;Employment&lt;/h4&gt;&lt;div class="g2"&gt;&lt;span&gt;Joining date&lt;/span&gt;&lt;b&gt;'+esc(rr.jd)+'&lt;/b&gt;&lt;span&gt;Status&lt;/span&gt;&lt;b&gt;'+(rr.stage=='joined'?'Joined':'Start scheduled')+'&lt;/b&gt;&lt;span&gt;Email&lt;/span&gt;&lt;b&gt;'+esc(x2.email)+'&lt;/b&gt;&lt;/div&gt;&lt;/section&gt;';&#13;
-  var uname='';if(x2.user){var su=new GlideRecord('sys_user');if(su.get(x2.user))uname=su.getValue('user_name')+' ('+su.getValue('email')+')';}&#13;
-  function slaTag(kk,done){if(SLA[kk]===undefined||!rr.jd||rr.stage!='joined')return '';var due=shift(rr.jd,-SLA[kk]);return '&lt;span class="sla'+((!done&amp;&amp;due&lt;TODAY)?' od':'')+'"&gt;'+(done?'':((due&lt;TODAY)?'OVERDUE &amp;#183; ':'')+'due '+esc(due))+'&lt;/span&gt;';}&#13;
-  var pend=[],donel=[];&#13;
-  var tk=new GlideRecord(P+'onboarding_task');tk.addQuery('u_application',joiner);tk.orderBy('u_key');tk.query();&#13;
-  while(tk.next()){var kk=(''+tk.getValue('u_key')).split(':')[1];if(kk=='access')continue;var team=''+tk.getValue('u_team');var vis=hr&amp;&amp;it?true:(team=='HR'?hr:it);var isdone=tk.getValue('u_status')!='pending';var dev='';if(tk.getValue('u_device')){var dv2=new GlideRecord(P+'device');if(dv2.get(tk.getValue('u_device')))dev='Device '+nz(dv2.getValue('u_asset_tag'))+', serial '+nz(dv2.getValue('u_serial_number'));}&#13;
-   var item={k:kk,team:team,title:nz(tk.getValue('u_title')),done:isdone,vis:vis,ev:nz(tk.getValue('u_evidence')),dev:dev,at:nz(tk.getValue('u_completed_at')).substring(0,10)};if(isdone)donel.push(item);else pend.push(item);}&#13;
-  dr+='&lt;section&gt;&lt;h4&gt;Progress&lt;/h4&gt;&lt;span class="bar big"&gt;&lt;i style="width:'+x2.ready+'%"&gt;&lt;/i&gt;&lt;/span&gt; &lt;small&gt;'+x2.t.d+' of '+x2.tot+(itOnly?' IT tasks done':' tasks done')+'&lt;/small&gt;'+(function(){var w='';for(var wi=0;wi&lt;pend.length;wi++)if(!pend[wi].vis)w+='&lt;div class="muted"&gt;Waiting on '+esc(pend[wi].team)+': '+esc(pend[wi].title)+'&lt;/div&gt;';return w;})()+'&lt;/section&gt;';&#13;
-  if(qr.length){var okc=0,badc=0;var rh='';for(var qi=0;qi&lt;qr.length;qi++){if(qr[qi][1])okc++;else badc++;rh+='&lt;div class="rs '+(qr[qi][1]?'ok':'bad')+'"&gt;&lt;b&gt;'+(qr[qi][1]?'Done':'Failed')+'&lt;/b&gt;&amp;#160; '+esc(qr[qi][2])+'&lt;/div&gt;';}&#13;
-   dr+='&lt;section class="resbox"&gt;&lt;h4&gt;Result&lt;/h4&gt;&lt;p class="muted"&gt;'+okc+' completed'+(badc?', '+badc+' need attention. Fix the highlighted item and press Retry.':'.')+'&lt;/p&gt;'+rh+'&lt;/section&gt;';}&#13;
-  if(staff){&#13;
-   if(rr.stage!='joined'){&#13;
-    var offOk=false;if(rr.jd){var og=new GlideRecord(P+'offer');og.addQuery('u_application',joiner);og.addQuery('u_status','IN','accepted,joined');og.setLimit(1);og.query();offOk=og.hasNext();}&#13;
-    if(offOk){&#13;
-     dr+='&lt;section&gt;&lt;h4&gt;Account&lt;/h4&gt;';&#13;
-    if(x2.user)dr+='&lt;p&gt;User account created:&amp;#160;&lt;b&gt;'+esc(uname)+'&lt;/b&gt;&lt;/p&gt;';&#13;
-    else if(it){dr+='&lt;form method="post"&gt;&lt;input type="hidden" name="sysparm_action" value="create_account"/&gt;&lt;input type="hidden" name="app_id" value="'+joiner+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;div class="prev"&gt;&lt;div class="g2"&gt;&lt;span&gt;Username&lt;/span&gt;&lt;b&gt;'+esc(new ElOnboardingDemo().previewUsername(x2.name))+'&lt;/b&gt;&lt;span&gt;Work email&lt;/span&gt;&lt;b&gt;'+esc(new ElOnboardingDemo().previewUsername(x2.name))+'@company.com&lt;/b&gt;&lt;span&gt;Role&lt;/span&gt;&lt;b&gt;Standard employee only&lt;/b&gt;&lt;/div&gt;&lt;p class="muted"&gt;Forced password reset at first login. No password is shown or stored. Email is off on this instance, so delivery is only recorded in the activity log.&lt;/p&gt;&lt;label class="cb"&gt;&lt;input type="checkbox" required="required"/&gt; I confirm these details&lt;/label&gt;&lt;/div&gt;&lt;button type="submit"&gt;Create user account&lt;/button&gt;&lt;/form&gt;';}&#13;
+        <html>&lt;?xml version="1.0" encoding="utf-8" ?&gt;
+&lt;j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide"&gt;
+&lt;g:evaluate var="jvar_c" object="true"&gt;&lt;![CDATA[
+var c={allowed:false,body:"",msg:"",err:false};
+try{
+var P='x_1925675_employ_0_';
+var hr=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr');
+var it=gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.it');
+var cand=gs.hasRole('x_1925675_employ_0.candidate');
+var staff=hr||it;
+c.allowed=staff||cand;
+c.title=staff?'Employee onboarding':'My onboarding';c.sub=staff?'New joiners, IT provisioning and day-1 readiness.':'Your joining details, IT setup and day-1 readiness.';c.btns=staff?'&lt;p style="margin:0"&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_dashboard.do"&gt;HR / IT dashboard&lt;/a&gt; &lt;a class="button secondary" href="x_1925675_employ_0_el_onboarding.do?show_fixtures=1"&gt;Include diagnostic history&lt;/a&gt;&lt;/p&gt;':'&lt;p style="margin:0"&gt;&lt;a class="button secondary" href="x_1925675_employ_0_el_status.do"&gt;My applications&lt;/a&gt;&lt;/p&gt;';
+if(!c.allowed)throw new Error('Onboarding access denied');
+var ux=new ElExperience();function esc(s){return ux.esc(s);}
+var PAGE=10;
+function prm(n){var v=RP.getParameterValue(n);return v?(''+v):'';}
+function today(){return (''+new GlideDateTime().getDisplayValueInternal()).substring(0,10);}
+function shift(ds,n){var t=ds.split('-');var d=new Date(Date.UTC(parseInt(t[0],10),parseInt(t[1],10)-1,parseInt(t[2],10)+n));return d.toISOString().substring(0,10);}
+function dayDiff(a,b){var x=a.split('-'),y=b.split('-');return Math.round((Date.UTC(+x[0],+x[1]-1,+x[2])-Date.UTC(+y[0],+y[1]-1,+y[2]))/86400000);}
+var TODAY=today();var D3=shift(TODAY,3),D10=shift(TODAY,10);
+var SLA={welcome:0,account:3,device:1};var SLAN={welcome:'on joining day',account:'3 days before joining',device:'1 day before joining'};var qr=[];c.diag=gs.hasRole('admin')?'&lt;g:no_escape&gt;${jvar_c.diag}&lt;/g:no_escape&gt;':'';
+function quick(appId){
+ var svc=new ElOnboardingDemo();var out=[];var note=prm('note').trim().substring(0,300);
+ var ap=new GlideRecord(P+'application');if(!ap.get(appId)||ap.getValue('u_stage')!='joined')throw new Error('Joining required');
+ var tk=new GlideRecord(P+'onboarding_task');tk.addQuery('u_application',appId);tk.addQuery('u_status','pending');tk.query();var tasks={};
+ while(tk.next()){var kk=(''+tk.getValue('u_key')).split(':')[1];tasks[kk]={id:''+tk.getUniqueValue(),team:''+tk.getValue('u_team')};}
+ var order=['account','device','welcome'];
+ for(var oi=0;oi&lt;order.length;oi++){var key=order[oi];if(prm('sel_'+key)!='1'||!tasks[key])continue;
+  if(tasks[key].team=='HR'?!hr:!it){out.push([key,false,'Not allowed for your role']);continue;}
+  try{
+   if(key=='account'){var cr0=new GlideRecord(P+'candidate');var hasU=cr0.get(ap.getValue('u_candidate'))&amp;&amp;cr0.getValue('u_user');if(!hasU&amp;&amp;prm('acct_confirm')!='1')throw new Error('Tick the account confirmation');var r=svc.createAccount(appId);out.push([key,true,r.existing?('Existing account '+r.username+' confirmed.'):('Account '+r.username+' created. Password reset at first login.')]);}
+   else if(key=='device'){var dv=prm('device_id');if(!dv)throw new Error('Select an available device from stock');var dn=new GlideRecord(P+'device');var dnm=dn.get(dv)?(nz(dn.getValue('u_model'))+', SN '+nz(dn.getValue('u_serial_number'))):'selected device';svc.complete(tasks[key].id,'Laptop assigned from stock: '+dnm+(note?'. '+note:''),dv);out.push([key,true,'Laptop '+dnm+' assigned']);}
+   else{if(prm('hr_1')!='1'||prm('hr_2')!='1'||prm('hr_3')!='1')throw new Error('Tick all three HR checklist items');svc.complete(tasks[key].id,'HR welcome checklist done: orientation, policies and documents verified.'+(note?' '+note:''),'');out.push([key,true,'HR welcome checklist completed']);}
+  }catch(e){var m=(e.message||(''+e));if(m.indexOf('no longer available')&gt;=0)m='That device is no longer available. Refresh the list and pick another one.';out.push([key,false,m]);}
+ }
+ if(!out.length)out.push(['none',false,'Nothing was selected']);
+ return out;
+}
+var action=prm('sysparm_action');
+// ---- actions
+if(action=='recount_all'){var tk0=''+gs.getSession().getClientData('el_onboard_csrf');gs.getSession().putClientData('el_onboard_csrf','');if(!tk0||tk0!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');if(!gs.hasRole('admin'))throw new Error('Admin only');c.msg='Recalculated open-task counts for '+new ElOnboardingDemo().recountAll()+' joiners.';}
+if(action=='quick_complete'){var tkq=''+gs.getSession().getClientData('el_onboard_csrf');gs.getSession().putClientData('el_onboard_csrf','');if(!tkq||tkq!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');if(!staff)throw new Error('HR or IT required');qr=quick(prm('app_id'));}
+if(action=='complete'||action=='create_account'){
+ var token=''+gs.getSession().getClientData('el_onboard_csrf');
+ gs.getSession().putClientData('el_onboard_csrf','');
+ if(!token||token!=prm('el_token'))throw new Error('Expired form. Refresh and try again.');
+ if(!staff)throw new Error('HR or IT required');
+ var svc=new ElOnboardingDemo();
+ if(action=='complete'){svc.complete(prm('task_id'),prm('evidence'),prm('device_id'));c.msg='Task completed.';}
+ else{var res=svc.createAccount(prm('app_id'));c.msg='User account '+res.username+' created. Password reset is required at first login. No password was generated or stored; credential delivery is recorded in the activity log.';}
+}
+var token2=GlideSecureRandomUtil.getSecureRandomString(32);gs.getSession().putClientData('el_onboard_csrf',token2);
+// ---- params
+var q=prm('q').substring(0,60),tab=prm('tab')||'new',pr=prm('pr'),dept=prm('dept').substring(0,60),jd=prm('jd'),acct=prm('acct');
+var pg=parseInt(prm('pg')||'1',10);if(!(pg&gt;0))pg=1;
+var joiner=/^[a-f0-9]{32}$/.test(prm('joiner'))?prm('joiner'):'';
+var fx=staff&amp;&amp;prm('show_fixtures')=='1';
+function href(over){var o={q:q,tab:tab,pr:pr,dept:dept,jd:jd,acct:acct,pg:pg,joiner:joiner,show_fixtures:fx?'1':''};for(var k in over)o[k]=over[k];var s=[];for(var k2 in o){if(o[k2]!==''&amp;&amp;o[k2]!==null&amp;&amp;o[k2]!==undefined&amp;&amp;!(k2=='pg'&amp;&amp;(''+o[k2])=='1')&amp;&amp;!(k2=='tab'&amp;&amp;o[k2]=='new'))s.push(k2+'='+encodeURIComponent(o[k2]));}return 'x_1925675_employ_0_el_onboarding.do'+(s.length?'?'+s.join('&amp;amp;'):'');}
+var itOnly=it&amp;&amp;!hr;var itPend='00000000000000000000000000000000';
+if(itOnly){var ipg=new GlideRecord(P+'onboarding_task');ipg.addQuery('u_team','IT');ipg.addQuery('u_status','pending');ipg.addEncodedQuery('u_keyNOT LIKE:access');ipg.addQuery('u_application.u_stage','joined');ipg.query();var ipl=[],ips={};while(ipg.next()){var ia=''+ipg.getValue('u_application');if(!ips[ia]){ips[ia]=1;ipl.push(ia);}}if(ipl.length)itPend=ipl.join(',');}
+function opn(gr,has){if(itOnly)gr.addQuery('sys_id',has?'IN':'NOT IN',itPend);else gr.addQuery('u_open_tasks',has?'&gt;':'=',has?0:0);}
+function base(gr,withFilters){
+ gr.addQuery('u_stage','IN',itOnly?'joined':'joined,offer');gr.addNotNullQuery('u_joining_date');
+ if(!staff)gr.addQuery('u_candidate.u_user',gs.getUserID());
+ if(!fx){var fn=['Demo Candidate','Admin Session Assessment','QA Upload Recovery','Guest Applicant 20261116'],fm=['fixture','regression','diagnostic','probe'];for(var fi=0;fi&lt;fn.length;fi++)gr.addQuery('u_candidate.u_name','NOT LIKE',fn[fi]);for(var fj=0;fj&lt;fm.length;fj++)gr.addQuery('u_status_detail','NOT LIKE',fm[fj]);}
+ if(!withFilters)return;
+ if(tab=='new'){if(itOnly)opn(gr,true);else{var c1=gr.addQuery('u_stage','offer');c1.addOrCondition('u_open_tasks','&gt;',0);}}
+ if(tab=='done'){gr.addQuery('u_stage','joined');opn(gr,false);}
+ if(pr=='critical'){gr.addQuery('u_stage','joined');opn(gr,true);}
+ else if(pr=='completed'){gr.addQuery('u_stage','joined');opn(gr,false);}
+ else if(pr=='high'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&lt;=',D3);}
+ else if(pr=='medium'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&gt;',D3);gr.addQuery('u_joining_date','&lt;=',D10);}
+ else if(pr=='low'){gr.addQuery('u_stage','offer');gr.addQuery('u_joining_date','&gt;',D10);}
+ if(dept)gr.addQuery('u_job.u_department',dept);
+ if(jd=='today')gr.addQuery('u_joining_date',TODAY);
+ else if(jd=='week'){gr.addQuery('u_joining_date','&gt;=',TODAY);gr.addQuery('u_joining_date','&lt;=',shift(TODAY,7));}
+ else if(jd=='month'){gr.addQuery('u_joining_date','&gt;=',TODAY);gr.addQuery('u_joining_date','&lt;=',shift(TODAY,30));}
+ else if(jd=='past'){gr.addQuery('u_joining_date','&lt;',TODAY);}
+ if(acct=='yes')gr.addQuery('u_candidate.u_user','!=','');
+ else if(acct=='no')gr.addQuery('u_candidate.u_user','');
+ if(q){var s1=gr.addQuery('u_candidate.u_name','CONTAINS',q);s1.addOrCondition('u_candidate.u_email','CONTAINS',q);s1.addOrCondition('u_job.u_title','CONTAINS',q);s1.addOrCondition('u_job.u_department','CONTAINS',q);if(/^[a-f0-9]{4,32}$/i.test(q))s1.addOrCondition('sys_id','STARTSWITH',q.toLowerCase());}
+}
+function count(withFilters,extra){var ga=new GlideAggregate(P+'application');base(ga,withFilters);if(extra)extra(ga);ga.addAggregate('COUNT');ga.query();return ga.next()?parseInt(ga.getAggregate('COUNT'),10):0;}
+if(itOnly&amp;&amp;itPend!='00000000000000000000000000000000'){var bg=new GlideRecord(P+'application');base(bg,false);bg.addQuery('sys_id','IN',itPend);bg.query();var bl=[];while(bg.next())bl.push(''+bg.getUniqueValue());itPend=bl.length?bl.join(','):'00000000000000000000000000000000';}
+// ---- KPIs (aggregate only)
+var kTotal=count(false),kNew=count(false,function(g){if(itOnly)opn(g,true);else{var c2=g.addQuery('u_stage','offer');c2.addOrCondition('u_open_tasks','&gt;',0);}});
+var kOver=0;for(var sk in SLA){var oa=new GlideAggregate(P+'onboarding_task');oa.addQuery('u_status','pending');if(!staff)oa.addQuery('u_application.u_candidate.u_user',gs.getUserID());if(itOnly)oa.addQuery('u_team','IT');oa.addQuery('u_key','ENDSWITH',':'+sk);oa.addQuery('u_application.u_stage','joined');oa.addQuery('u_application.u_joining_date','&lt;',shift(TODAY,SLA[sk]));oa.addAggregate('COUNT');oa.query();if(oa.next())kOver+=parseInt(oa.getAggregate('COUNT'),10);}
+var kCrit=count(false,function(g){g.addQuery('u_stage','joined');opn(g,true);});
+var kReady=count(false,function(g){g.addQuery('u_stage','joined');opn(g,false);});
+var kTasks=0;var ta=new GlideAggregate(P+'onboarding_task');ta.addQuery('u_status','pending');if(!staff)ta.addQuery('u_application.u_candidate.u_user',gs.getUserID());if(itOnly){ta.addQuery('u_team','IT');ta.addQuery('u_application','IN',itPend);}ta.addEncodedQuery('u_keyNOT LIKE:access');ta.addAggregate('COUNT');if(!(itOnly&amp;&amp;itPend=='00000000000000000000000000000000')){ta.query();if(ta.next())kTasks=parseInt(ta.getAggregate('COUNT'),10);}
+// ---- list
+var total=count(true);var pages=Math.max(1,Math.ceil(total/PAGE));if(pg&gt;pages)pg=pages;
+var g=new GlideRecord(P+'application');base(g,true);
+if(tab=='new')g.orderBy('u_joining_date');else g.orderByDesc('u_joining_date');
+g.chooseWindow((pg-1)*PAGE,pg*PAGE);g.query();
+var rows=[],ids=[];while(g.next()){rows.push({id:''+g.getUniqueValue(),stage:''+g.getValue('u_stage'),jd:''+g.getValue('u_joining_date'),cand:''+g.getValue('u_candidate'),job:''+g.getValue('u_job')});ids.push(''+g.getUniqueValue());}
+var tc={};if(ids.length){var ga2=new GlideAggregate(P+'onboarding_task');ga2.addQuery('u_application','IN',ids.join(','));if(itOnly)ga2.addQuery('u_team','IT');ga2.addEncodedQuery('u_keyNOT LIKE:access');ga2.addAggregate('COUNT');ga2.groupBy('u_application');ga2.groupBy('u_status');ga2.query();while(ga2.next()){var a=''+ga2.getValue('u_application');if(!tc[a])tc[a]={p:0,d:0};if(''+ga2.getValue('u_status')=='pending')tc[a].p+=parseInt(ga2.getAggregate('COUNT'),10);else tc[a].d+=parseInt(ga2.getAggregate('COUNT'),10);}}
+function nz(v){return (v===null||v===undefined)?'':''+v;}
+function info(r){
+ var cr=new GlideRecord(P+'candidate');var name='Candidate',email='',user='';if(cr.get(r.cand)){name=nz(cr.getValue('u_name'));email=nz(cr.getValue('u_email'));user=nz(cr.getValue('u_user'));}
+ var jr=new GlideRecord(P+'job');var title='',dp='';if(jr.get(r.job)){title=nz(jr.getValue('u_title'));dp=nz(jr.getValue('u_department'));}
+ var t=tc[r.id]||{p:0,d:0};var tot=t.p+t.d;var days=dayDiff(r.jd,TODAY);var prio,pc,note;
+ if(r.stage=='joined'){if(t.p&gt;0){prio='Critical';pc='crit';note='Joined, '+t.p+' task'+(t.p&gt;1?'s':'')+' pending';}else{prio='Completed';pc='done';note='Joined '+r.jd;}}
+ else{if(days&lt;=3){prio='High';pc='high';}else if(days&lt;=10){prio='Medium';pc='med';}else{prio='Low';pc='low';}note=days&lt;0?'Start date passed, joining not confirmed':(days==0?'Starts today':'In '+days+' day'+(days&gt;1?'s':''));}
+ var ready=r.stage=='joined'?(tot?Math.round(100*t.d/tot):100):0;
+ return {name:name,email:email,user:user,title:title,dept:dp,t:t,tot:tot,prio:prio,pc:pc,note:note,ready:ready,code:r.id.substring(0,8).toUpperCase()};
+}
+var tr='';
+for(var i=0;i&lt;rows.length;i++){var r=rows[i],x=info(r);
+ tr+='&lt;tr&gt;&lt;td&gt;&lt;b&gt;'+esc(x.name)+'&lt;/b&gt;&lt;small&gt;'+esc(x.email)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;'+x.code+'&lt;/td&gt;&lt;td&gt;'+esc(x.title||'-')+'&lt;small&gt;'+esc(x.dept)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;'+esc(r.jd)+'&lt;small&gt;'+esc(x.note)+'&lt;/small&gt;&lt;/td&gt;&lt;td&gt;&lt;span class="b '+x.pc+'"&gt;'+x.prio.toUpperCase()+'&lt;/span&gt;&lt;/td&gt;&lt;td&gt;'+(r.stage=='joined'?'&lt;span class="bar"&gt;&lt;i style="width:'+x.ready+'%"&gt;&lt;/i&gt;&lt;/span&gt;'+x.t.d+'/'+x.tot:'-')+'&lt;/td&gt;&lt;td&gt;'+(r.stage=='joined'?x.ready+'%':'-')+'&lt;/td&gt;&lt;td&gt;'+(x.user?'Created':'Not created')+'&lt;/td&gt;&lt;td&gt;&lt;a class="vlink" href="'+href({joiner:r.id})+'"&gt;View 360&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;';}
+if(!tr)tr='&lt;tr&gt;&lt;td colspan="9" class="empty"&gt;'+(q||pr||dept||jd||acct?'No joiners match these filters. &lt;a href="'+href({q:'',pr:'',dept:'',jd:'',acct:'',pg:1,joiner:''})+'"&gt;Clear filters&lt;/a&gt;':'No joiners here yet. Joiners appear once an offer is accepted and a start date is scheduled.')+'&lt;/td&gt;&lt;/tr&gt;';
+// ---- filter form + chips
+var depts=[];var da=new GlideAggregate(P+'job');da.addAggregate('COUNT');da.groupBy('u_department');da.query();while(da.next()){var dv=''+da.getValue('u_department');if(dv)depts.push(dv);}depts.sort();
+function sel(name,cur,opts){var o='&lt;select name="'+name+'" onchange="this.form.submit()"&gt;';for(var i=0;i&lt;opts.length;i++){o+='&lt;option value="'+esc(opts[i][0])+'"'+(opts[i][0]==cur?' selected="selected"':'')+'&gt;'+esc(opts[i][1])+'&lt;/option&gt;';}return o+'&lt;/select&gt;';}
+var dOpts=[['','Department: all']];for(var di=0;di&lt;depts.length;di++)dOpts.push([depts[di],depts[di]]);
+var form='&lt;form method="get" class="fbar" action="x_1925675_employ_0_el_onboarding.do"&gt;&lt;input type="hidden" name="tab" value="'+esc(tab)+'"/&gt;'+(fx?'&lt;input type="hidden" name="show_fixtures" value="1"/&gt;':'')+'&lt;input class="srch" type="search" name="q" maxlength="60" value="'+esc(q)+'" placeholder="Search name, email, application ID, role or department"/&gt;&lt;button type="submit"&gt;Search&lt;/button&gt;&lt;div class="filters"&gt;'
+ +sel('dept',dept,dOpts)+sel('pr',pr,[['','Priority: all'],['critical','Critical'],['high','High'],['medium','Medium'],['low','Low'],['completed','Completed']])
+ +sel('jd',jd,[['','Joining: any time'],['today','Today'],['week','Next 7 days'],['month','Next 30 days'],['past','Start date passed']])
+ +sel('acct',acct,[['','Account: any'],['yes','Created'],['no','Not created']])+'&lt;a class="clr" href="'+href({q:'',pr:'',dept:'',jd:'',acct:'',pg:1,joiner:''})+'"&gt;Clear all&lt;/a&gt;&lt;/div&gt;&lt;/form&gt;';
+var chips='';var cl=[['q',q,'Search: '],['pr',pr,'Priority: '],['dept',dept,'Department: '],['jd',jd,'Joining: '],['acct',acct,'Account: ']];
+for(var ci=0;ci&lt;cl.length;ci++){if(cl[ci][1]){var ov={pg:1,joiner:''};ov[cl[ci][0]]='';chips+='&lt;a class="chip" href="'+href(ov)+'"&gt;'+esc(cl[ci][2]+cl[ci][1])+' &amp;#10005;&lt;/a&gt;';}}
+// ---- pager
+var pager='&lt;div class="foot"&gt;&lt;span&gt;Showing '+(total?((pg-1)*PAGE+1):0)+'-'+Math.min(pg*PAGE,total)+' of '+total+' &amp;#183; '+PAGE+' per page'+(tab=='new'?' &amp;#183; most urgent first':'')+'&lt;/span&gt;&lt;span class="pgs"&gt;';
+pager+=pg&gt;1?'&lt;a href="'+href({pg:pg-1,joiner:''})+'"&gt;Previous&lt;/a&gt;':'&lt;span class="dis"&gt;Previous&lt;/span&gt;';
+var lo=Math.max(1,pg-2),hi=Math.min(pages,pg+2);for(var pi=lo;pi&lt;=hi;pi++){pager+=pi==pg?'&lt;b class="cur"&gt;'+pi+'&lt;/b&gt;':'&lt;a href="'+href({pg:pi,joiner:''})+'"&gt;'+pi+'&lt;/a&gt;';}
+pager+=pg&lt;pages?'&lt;a href="'+href({pg:pg+1,joiner:''})+'"&gt;Next&lt;/a&gt;':'&lt;span class="dis"&gt;Next&lt;/span&gt;';pager+='&lt;/span&gt;&lt;/div&gt;';
+var tabs='&lt;div class="tabs"&gt;&lt;a'+(tab=='new'?' class="on"':'')+' href="'+href({tab:'new',pg:1,joiner:''})+'"&gt;New joiners ('+kNew+')&lt;/a&gt;&lt;a'+(tab=='all'?' class="on"':'')+' href="'+href({tab:'all',pg:1,joiner:''})+'"&gt;All ('+kTotal+')&lt;/a&gt;&lt;a'+(tab=='done'?' class="on"':'')+' href="'+href({tab:'done',pg:1,joiner:''})+'"&gt;Completed ('+kReady+')&lt;/a&gt;&lt;/div&gt;';
+var kp='&lt;div class="kpis"&gt;&lt;a class="k" href="'+href({tab:'all',pr:'',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kTotal+'&lt;/b&gt;&lt;small&gt;Total joiners&lt;/small&gt;&lt;/a&gt;&lt;a class="k" href="'+href({tab:'new',pr:'',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kNew+'&lt;/b&gt;&lt;small&gt;New joiners&lt;/small&gt;&lt;/a&gt;&lt;div class="k"&gt;&lt;b&gt;'+kTasks+'&lt;/b&gt;&lt;small&gt;Pending tasks&lt;/small&gt;&lt;/div&gt;&lt;div class="k'+(kOver?' r':'')+'"&gt;&lt;b&gt;'+kOver+'&lt;/b&gt;&lt;small&gt;Overdue vs SLA&lt;/small&gt;&lt;/div&gt;&lt;a class="k r" href="'+href({tab:'all',pr:'critical',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kCrit+'&lt;/b&gt;&lt;small&gt;Critical (joined, tasks open)&lt;/small&gt;&lt;/a&gt;&lt;a class="k" href="'+href({tab:'all',pr:'completed',pg:1,joiner:''})+'"&gt;&lt;b&gt;'+kReady+'&lt;/b&gt;&lt;small&gt;Fully onboarded&lt;/small&gt;&lt;/a&gt;&lt;/div&gt;';
+// ---- drawer
+var drawer='';
+if(joiner){
+ var ar=new GlideRecord(P+'application');
+ if(ar.get(joiner)&amp;&amp;(staff||(''+ar.u_candidate.u_user)==gs.getUserID())&amp;&amp;!(itOnly&amp;&amp;(''+ar.getValue('u_stage'))!='joined')){
+  var rr={id:joiner,stage:''+ar.getValue('u_stage'),jd:''+ar.getValue('u_joining_date'),cand:''+ar.getValue('u_candidate'),job:''+ar.getValue('u_job')};
+  var tc2=new GlideAggregate(P+'onboarding_task');tc2.addQuery('u_application',joiner);if(itOnly)tc2.addQuery('u_team','IT');tc2.addEncodedQuery('u_keyNOT LIKE:access');tc2.addAggregate('COUNT');tc2.groupBy('u_status');tc2.query();tc[joiner]={p:0,d:0};while(tc2.next()){if(''+tc2.getValue('u_status')=='pending')tc[joiner].p+=parseInt(tc2.getAggregate('COUNT'),10);else tc[joiner].d+=parseInt(tc2.getAggregate('COUNT'),10);}
+  var x2=info(rr);
+  var dr='&lt;div class="dim"&gt;&lt;/div&gt;&lt;aside class="drawer" role="dialog" aria-label="Joiner details"&gt;&lt;a class="close" href="'+href({joiner:''})+'"&gt;Close &amp;#10005;&lt;/a&gt;&lt;h2&gt;'+esc(x2.name)+'&lt;/h2&gt;&lt;p class="muted"&gt;'+x2.code+' &amp;#183; '+esc(x2.title)+' &amp;#183; '+esc(x2.dept)+'&lt;/p&gt;&lt;p&gt;&lt;span class="b '+x2.pc+'"&gt;'+x2.prio.toUpperCase()+'&lt;/span&gt; &amp;#160; '+(rr.stage=='joined'?x2.ready+'% ready for day 1':'Joining not confirmed yet')+'&lt;/p&gt;';
+  dr+='&lt;section&gt;&lt;h4&gt;Employment&lt;/h4&gt;&lt;div class="g2"&gt;&lt;span&gt;Joining date&lt;/span&gt;&lt;b&gt;'+esc(rr.jd)+'&lt;/b&gt;&lt;span&gt;Status&lt;/span&gt;&lt;b&gt;'+(rr.stage=='joined'?'Joined':'Start scheduled')+'&lt;/b&gt;&lt;span&gt;Email&lt;/span&gt;&lt;b&gt;'+esc(x2.email)+'&lt;/b&gt;&lt;/div&gt;&lt;/section&gt;';
+  var uname='';if(x2.user){var su=new GlideRecord('sys_user');if(su.get(x2.user))uname=su.getValue('user_name')+' ('+su.getValue('email')+')';}
+  function slaTag(kk,done){if(SLA[kk]===undefined||!rr.jd||rr.stage!='joined')return '';var due=shift(rr.jd,-SLA[kk]);return '&lt;span class="sla'+((!done&amp;&amp;due&lt;TODAY)?' od':'')+'"&gt;'+(done?'':((due&lt;TODAY)?'OVERDUE &amp;#183; ':'')+'due '+esc(due))+'&lt;/span&gt;';}
+  var pend=[],donel=[];
+  var tk=new GlideRecord(P+'onboarding_task');tk.addQuery('u_application',joiner);tk.orderBy('u_key');tk.query();
+  while(tk.next()){var kk=(''+tk.getValue('u_key')).split(':')[1];if(kk=='access')continue;var team=''+tk.getValue('u_team');var vis=hr&amp;&amp;it?true:(team=='HR'?hr:it);var isdone=tk.getValue('u_status')!='pending';var dev='';if(tk.getValue('u_device')){var dv2=new GlideRecord(P+'device');if(dv2.get(tk.getValue('u_device')))dev='Device '+nz(dv2.getValue('u_asset_tag'))+', serial '+nz(dv2.getValue('u_serial_number'));}
+   var item={k:kk,team:team,title:nz(tk.getValue('u_title')),done:isdone,vis:vis,ev:nz(tk.getValue('u_evidence')),dev:dev,at:nz(tk.getValue('u_completed_at')).substring(0,10)};if(isdone)donel.push(item);else pend.push(item);}
+  dr+='&lt;section&gt;&lt;h4&gt;Progress&lt;/h4&gt;&lt;span class="bar big"&gt;&lt;i style="width:'+x2.ready+'%"&gt;&lt;/i&gt;&lt;/span&gt; &lt;small&gt;'+x2.t.d+' of '+x2.tot+(itOnly?' IT tasks done':' tasks done')+'&lt;/small&gt;'+(function(){var w='';for(var wi=0;wi&lt;pend.length;wi++)if(!pend[wi].vis)w+='&lt;div class="muted"&gt;Waiting on '+esc(pend[wi].team)+': '+esc(pend[wi].title)+'&lt;/div&gt;';return w;})()+'&lt;/section&gt;';
+  if(qr.length){var okc=0,badc=0;var rh='';for(var qi=0;qi&lt;qr.length;qi++){if(qr[qi][1])okc++;else badc++;rh+='&lt;div class="rs '+(qr[qi][1]?'ok':'bad')+'"&gt;&lt;b&gt;'+(qr[qi][1]?'Done':'Failed')+'&lt;/b&gt;&amp;#160; '+esc(qr[qi][2])+'&lt;/div&gt;';}
+   dr+='&lt;section class="resbox"&gt;&lt;h4&gt;Result&lt;/h4&gt;&lt;p class="muted"&gt;'+okc+' completed'+(badc?', '+badc+' need attention. Fix the highlighted item and press Retry.':'.')+'&lt;/p&gt;'+rh+'&lt;/section&gt;';}
+  if(staff){
+   if(rr.stage!='joined'){
+    var offOk=false;if(rr.jd){var og=new GlideRecord(P+'offer');og.addQuery('u_application',joiner);og.addQuery('u_status','IN','accepted,joined');og.setLimit(1);og.query();offOk=og.hasNext();}
+    if(offOk){
+     dr+='&lt;section&gt;&lt;h4&gt;Account&lt;/h4&gt;';
+    if(x2.user)dr+='&lt;p&gt;User account created:&amp;#160;&lt;b&gt;'+esc(uname)+'&lt;/b&gt;&lt;/p&gt;';
+    else if(it){dr+='&lt;form method="post"&gt;&lt;input type="hidden" name="sysparm_action" value="create_account"/&gt;&lt;input type="hidden" name="app_id" value="'+joiner+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;div class="prev"&gt;&lt;div class="g2"&gt;&lt;span&gt;Username&lt;/span&gt;&lt;b&gt;'+esc(new ElOnboardingDemo().previewUsername(x2.name))+'&lt;/b&gt;&lt;span&gt;Work email&lt;/span&gt;&lt;b&gt;'+esc(new ElOnboardingDemo().previewUsername(x2.name))+'@company.com&lt;/b&gt;&lt;span&gt;Role&lt;/span&gt;&lt;b&gt;Standard employee only&lt;/b&gt;&lt;/div&gt;&lt;p class="muted"&gt;Forced password reset at first login. No password is shown or stored. Email is off on this instance, so delivery is only recorded in the activity log.&lt;/p&gt;&lt;label class="cb"&gt;&lt;input type="checkbox" required="required"/&gt; I confirm these details&lt;/label&gt;&lt;/div&gt;&lt;button type="submit"&gt;Create user account&lt;/button&gt;&lt;/form&gt;';}
+
+     dr+='&lt;/section&gt;';
+
+    }
+   }else{
+    var vp=[];for(var pi2=0;pi2&lt;pend.length;pi2++)if(pend[pi2].vis)vp.push(pend[pi2]);
+    if(vp.length){
+     var anyBad=false;for(var bi=0;bi&lt;qr.length;bi++)if(!qr[bi][1])anyBad=true;
+     dr+='&lt;section&gt;&lt;h4&gt;Complete pending tasks ('+vp.length+')&lt;/h4&gt;&lt;form method="post" class="qc"&gt;&lt;input type="hidden" name="sysparm_action" value="quick_complete"/&gt;&lt;input type="hidden" name="app_id" value="'+joiner+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;';
+     for(var vi=0;vi&lt;vp.length;vi++){var it2=vp[vi];var failed=false,fm='';for(var fi2=0;fi2&lt;qr.length;fi2++)if(qr[fi2][0]==it2.k&amp;&amp;!qr[fi2][1]){failed=true;fm=qr[fi2][2];}
+      dr+='&lt;div class="qt'+(failed?' bad':'')+'"&gt;&lt;label class="qh"&gt;&lt;input type="checkbox" name="sel_'+it2.k+'" value="1" checked="checked"/&gt; &lt;b&gt;'+esc(it2.title)+'&lt;/b&gt; '+slaTag(it2.k,false)+'&lt;/label&gt;';
+      if(it2.k=='account'){if(x2.user)dr+='&lt;p class="muted"&gt;Account '+esc(uname)+' already exists. This marks the task complete.&lt;/p&gt;';else{var un=new ElOnboardingDemo().previewUsername(x2.name);dr+='&lt;div class="g2"&gt;&lt;span&gt;Username&lt;/span&gt;&lt;b&gt;'+esc(un)+'&lt;/b&gt;&lt;span&gt;Work email&lt;/span&gt;&lt;b&gt;'+esc(un)+'@company.com&lt;/b&gt;&lt;/div&gt;&lt;label class="cb"&gt;&lt;input type="checkbox" name="acct_confirm" value="1"/&gt; Confirm creating this account (forced password reset, no password shown or stored)&lt;/label&gt;';}}
+      if(it2.k=='device'){var so='';var scount=0;var sd=new GlideRecord(P+'device');sd.addQuery('u_status','in_stock');sd.orderBy('u_model');sd.orderBy('u_serial_number');sd.query();while(sd.next()){scount++;so+='&lt;option value="'+sd.getUniqueValue()+'"&gt;'+esc(nz(sd.getValue('u_model')))+' &amp;#183; SN '+esc(nz(sd.getValue('u_serial_number')))+' &amp;#183; '+esc(nz(sd.getValue('u_asset_tag')))+'&lt;/option&gt;';}
+       if(scount)dr+='&lt;label&gt;Available laptop ('+scount+' in stock)&lt;select name="device_id"&gt;&lt;option value=""&gt;Select a device from stock&lt;/option&gt;'+so+'&lt;/select&gt;&lt;/label&gt;';
+       else dr+='&lt;p class="errm"&gt;No laptops in stock. Add stock on the device inventory page first.&lt;/p&gt;';}
+      if(it2.k=='welcome')dr+='&lt;div class="cks"&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_1" value="1"/&gt; Orientation&lt;/label&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_2" value="1"/&gt; Policies&lt;/label&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_3" value="1"/&gt; Documents&lt;/label&gt;&lt;/div&gt;';
+      if(failed)dr+='&lt;p class="errm"&gt;'+esc(fm)+'&lt;/p&gt;';
+      dr+='&lt;/div&gt;';}
+     dr+='&lt;label&gt;Note (optional, added to each task)&lt;input name="note" maxlength="300" value=""/&gt;&lt;/label&gt;&lt;div class="stickyb"&gt;&lt;button type="submit"&gt;'+(anyBad?'Retry selected':'Complete selected')+'&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/section&gt;';
+    }else if(!pend.length){dr+='&lt;section&gt;&lt;p class="muted"&gt;All tasks are complete.&lt;/p&gt;&lt;/section&gt;';}
+   }
+   if(donel.length){dr+='&lt;section&gt;&lt;h4&gt;Completed&lt;/h4&gt;';for(var di2=0;di2&lt;donel.length;di2++){var dn=donel[di2];if(!(hr&amp;&amp;it)&amp;&amp;!dn.vis)continue;dr+='&lt;div class="task"&gt;&lt;div&gt;&lt;b&gt;'+esc(dn.title)+'&lt;/b&gt;&lt;small&gt;'+esc(dn.team)+' team'+(dn.at?' &amp;#183; '+esc(dn.at):'')+'&lt;/small&gt;&lt;/div&gt;&lt;span class="pill ok"&gt;Done&lt;/span&gt;&lt;/div&gt;'+(dn.dev?'&lt;p class="ev"&gt;'+esc(dn.dev)+'&lt;/p&gt;':'');}dr+='&lt;/section&gt;';}
+   dr+='&lt;section&gt;&lt;h4&gt;Activity&lt;/h4&gt;';
+   var nl=new GlideRecord(P+'notification_log');nl.addQuery('u_application',joiner);nl.orderByDesc('sys_created_on');nl.setLimit(5);nl.query();var nn=0;
+   while(nl.next()){nn++;dr+='&lt;p class="ev"&gt;'+esc((''+nl.getValue('sys_created_on')).substring(0,16))+' &amp;#183; '+esc(nl.getValue('u_subject'))+'&lt;/p&gt;';}
+   if(!nn)dr+='&lt;p class="muted"&gt;No activity recorded.&lt;/p&gt;';
+   dr+='&lt;/section&gt;';
+  }
+  dr+='&lt;/aside&gt;';drawer=dr;
+ }else{c.msg=c.msg||'That joiner was not found.';}
+}
+var adm=gs.hasRole('admin')?'&lt;form method="post" class="maint"&gt;&lt;input type="hidden" name="sysparm_action" value="recount_all"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;button type="submit" class="secondary"&gt;Recalculate open-task counts&lt;/button&gt;&lt;/form&gt;':'';
+c.body=(staff?kp:'')+'&lt;div class="panel"&gt;'+form+(chips?'&lt;div class="chips"&gt;'+chips+'&lt;/div&gt;':'')+tabs+'&lt;div class="tw"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Employee&lt;/th&gt;&lt;th&gt;Application&lt;/th&gt;&lt;th&gt;Role / dept&lt;/th&gt;&lt;th&gt;Joining&lt;/th&gt;&lt;th&gt;Priority&lt;/th&gt;&lt;th&gt;IT progress&lt;/th&gt;&lt;th&gt;Day-1 readiness&lt;/th&gt;&lt;th&gt;Account&lt;/th&gt;&lt;th&gt;&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;'+tr+'&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;'+pager+'&lt;/div&gt;'+adm+drawer;
+}catch(e){c.msg=e.message||(''+e);c.err=true;}
+c.msg=new ElExperience().clean(c.msg);c;
+]]&gt;&lt;/g:evaluate&gt;
+&lt;g:evaluate var="jvar_ui" object="true"&gt;var u=new ElExperience();({css:u.css(),header:u.header("onboarding"),footer:u.footer()});&lt;/g:evaluate&gt;&lt;html&gt;&lt;head&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"/&gt;&lt;title&gt;EL Onboarding&lt;/title&gt;&lt;g:no_escape&gt;${jvar_ui.css}&lt;/g:no_escape&gt;
+&lt;style&gt;
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:14px 0}.kpis .k{display:block;background:#fff;border:1px solid #dde5ec;border-top:3px solid #14b8a6;border-radius:8px;padding:12px 14px;text-decoration:none;color:inherit}.kpis .k b{font-size:26px;display:block}.kpis .k small{color:#5b6b7c}.kpis .k.r{border-top-color:#dc2626}.kpis .k.r b{color:#b91c1c}
+.panel{background:#fff;border:1px solid #dde5ec;border-radius:8px;margin-bottom:24px}.fbar{padding:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fbar .srch{flex:1;min-width:260px;padding:10px 12px;border:1px solid #c5d1dc;border-radius:6px}.fbar button{padding:10px 16px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}.filters select{width:auto;min-width:170px;flex:0 0 auto;margin:0;padding:7px 10px;border:1px solid #c5d1dc;border-radius:6px;background:#fff}.fbar{margin:0}.fbar .srch{width:auto;margin:0}.fbar button{margin:0;width:auto}.clr{margin-left:auto;font-size:13px}
+.chips{padding:0 14px 8px}.chip{display:inline-block;background:#e6f7f5;color:#0f766e;border-radius:12px;padding:3px 10px;font-size:12px;margin-right:6px;text-decoration:none}
+.tabs{display:flex;gap:26px;padding:0 14px;border-bottom:1px solid #dde5ec}.tabs a{padding:12px 0;color:#5b6b7c;text-decoration:none}.tabs a.on{color:#0f2a43;font-weight:600;border-bottom:3px solid #14b8a6}
+.tw{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}.panel table{width:100%;border-collapse:collapse}.panel th{text-align:left;font-size:11px;text-transform:uppercase;color:#5b6b7c;padding:10px 14px;background:#f8fafc}.panel td{padding:11px 14px;border-top:1px solid #edf1f5;vertical-align:middle}.panel td small{display:block;color:#5b6b7c}.empty{text-align:center;color:#5b6b7c;padding:28px}
+.b{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;color:#fff}.crit{background:#dc2626}.high{background:#c2410c}.med{background:#a16207}.low{background:#15803d}.done{background:#0f766e}
+.bar{height:7px;background:#e5ebf1;border-radius:4px;width:90px;display:inline-block;vertical-align:middle;margin-right:8px}.bar i{display:block;height:100%;border-radius:4px;background:#14b8a6}
+.vlink{font-weight:600}.foot{display:flex;justify-content:space-between;padding:12px 14px;color:#5b6b7c;border-top:1px solid #edf1f5}.pgs a,.pgs b,.pgs .dis{display:inline-block;padding:4px 10px;margin-left:4px;border-radius:6px}.pgs a{border:1px solid #c5d1dc;text-decoration:none}.pgs .cur{background:#0f2a43;color:#fff}.pgs .dis{color:#9aa8b6}
+.qt{border:1px solid #dde5ec;border-radius:8px;padding:10px 12px;margin:8px 0}.qt.bad{border-color:#c0392b;background:#fff6f5}.qt label{display:block;margin-top:6px;font-size:13px}.qt .qh{margin:0}.qt input[type=text],.qt input:not([type]){display:block;width:100%;margin-top:4px}.cks label{display:inline-block;margin-right:14px}.sla{font-size:11px;color:#5b6b7b;margin-left:8px}.sla.od{color:#b42318;font-weight:700}.errm{color:#a32018;font-size:12px;margin:6px 0 0}.rs{padding:6px 10px;border-radius:6px;margin:4px 0;font-size:13px}.rs.ok{background:#e7f6ee;color:#146c43}.rs.bad{background:#fde8e6;color:#a32018}.stickyb{position:sticky;bottom:-20px;background:#fff;padding:12px 0;border-top:1px solid #dde5ec;margin-top:10px}.bar.big{display:inline-block;width:70%;vertical-align:middle}.dim{position:fixed;inset:0;background:rgba(15,42,67,.35);z-index:50}.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:#fff;z-index:51;padding:20px 24px;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.25)}.drawer .close{float:right}.drawer h2{margin:0}.drawer section{border-top:1px solid #edf1f5;padding:12px 0}.drawer h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;color:#5b6b7c}
+.g2{display:grid;grid-template-columns:1fr 1.6fr;gap:4px 16px}.g2 span{color:#5b6b7c}.task{display:flex;justify-content:space-between;padding:6px 0}.task small{display:block;color:#5b6b7c}.pill{border-radius:10px;padding:2px 9px;font-size:11px;font-weight:700;height:fit-content}.pill.ok{background:#d1fae5;color:#065f46}.pill.pe{background:#fef3c7;color:#92400e}.ev{margin:2px 0 6px;color:#374151;font-size:13px}.cf label{display:block;margin:6px 0}.cf textarea,.cf input{width:100%}.prev{background:#f8fafc;border:1px solid #dde5ec;border-radius:8px;padding:10px 12px;margin-bottom:10px}.cb{display:block;margin-top:6px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;div class="el-app"&gt;&lt;g:no_escape&gt;${jvar_ui.header}&lt;/g:no_escape&gt;&lt;main&gt;&lt;div class="page-heading"&gt;&lt;div&gt;&lt;p class="eyebrow"&gt;Employee Lifecycle&lt;/p&gt;&lt;h1&gt;${jvar_c.title}&lt;/h1&gt;&lt;p class="subtitle"&gt;${jvar_c.sub}&lt;/p&gt;&lt;/div&gt;&lt;g:no_escape&gt;${jvar_c.btns}&lt;/g:no_escape&gt;&lt;/div&gt;&lt;j:if test="${jvar_c.msg != ''}"&gt;&lt;j:if test="${jvar_c.err}"&gt;&lt;p class="el-banner el-err" role="status"&gt;${jvar_c.msg}&lt;/p&gt;&lt;/j:if&gt;&lt;j:if test="${!jvar_c.err}"&gt;&lt;p class="el-banner" role="status"&gt;${jvar_c.msg}&lt;/p&gt;&lt;/j:if&gt;&lt;/j:if&gt;&lt;j:if test="${jvar_c.allowed}"&gt;&lt;g:no_escape&gt;${jvar_c.body}&lt;/g:no_escape&gt;&lt;/j:if&gt;&lt;/main&gt;&lt;g:no_escape&gt;${jvar_ui.footer}&lt;/g:no_escape&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;&lt;/j:jelly&gt;
 &#13;
-     dr+='&lt;/section&gt;';&#13;
-&#13;
-    }&#13;
-   }else{&#13;
-    var vp=[];for(var pi2=0;pi2&lt;pend.length;pi2++)if(pend[pi2].vis)vp.push(pend[pi2]);&#13;
-    if(vp.length){&#13;
-     var anyBad=false;for(var bi=0;bi&lt;qr.length;bi++)if(!qr[bi][1])anyBad=true;&#13;
-     dr+='&lt;section&gt;&lt;h4&gt;Complete pending tasks ('+vp.length+')&lt;/h4&gt;&lt;form method="post" class="qc"&gt;&lt;input type="hidden" name="sysparm_action" value="quick_complete"/&gt;&lt;input type="hidden" name="app_id" value="'+joiner+'"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;';&#13;
-     for(var vi=0;vi&lt;vp.length;vi++){var it2=vp[vi];var failed=false,fm='';for(var fi2=0;fi2&lt;qr.length;fi2++)if(qr[fi2][0]==it2.k&amp;&amp;!qr[fi2][1]){failed=true;fm=qr[fi2][2];}&#13;
-      dr+='&lt;div class="qt'+(failed?' bad':'')+'"&gt;&lt;label class="qh"&gt;&lt;input type="checkbox" name="sel_'+it2.k+'" value="1" checked="checked"/&gt; &lt;b&gt;'+esc(it2.title)+'&lt;/b&gt; '+slaTag(it2.k,false)+'&lt;/label&gt;';&#13;
-      if(it2.k=='account'){if(x2.user)dr+='&lt;p class="muted"&gt;Account '+esc(uname)+' already exists. This marks the task complete.&lt;/p&gt;';else{var un=new ElOnboardingDemo().previewUsername(x2.name);dr+='&lt;div class="g2"&gt;&lt;span&gt;Username&lt;/span&gt;&lt;b&gt;'+esc(un)+'&lt;/b&gt;&lt;span&gt;Work email&lt;/span&gt;&lt;b&gt;'+esc(un)+'@company.com&lt;/b&gt;&lt;/div&gt;&lt;label class="cb"&gt;&lt;input type="checkbox" name="acct_confirm" value="1"/&gt; Confirm creating this account (forced password reset, no password shown or stored)&lt;/label&gt;';}}&#13;
-      if(it2.k=='device')dr+='&lt;label&gt;Laptop serial number&lt;input name="serial" maxlength="70" placeholder="e.g. SN-4F7K29" value="'+prm('serial').replace(/[^A-Za-z0-9-]/g,'')+'"/&gt;&lt;/label&gt;';&#13;
-      if(it2.k=='welcome')dr+='&lt;div class="cks"&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_1" value="1"/&gt; Orientation&lt;/label&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_2" value="1"/&gt; Policies&lt;/label&gt;&lt;label&gt;&lt;input type="checkbox" name="hr_3" value="1"/&gt; Documents&lt;/label&gt;&lt;/div&gt;';&#13;
-      if(failed)dr+='&lt;p class="errm"&gt;'+esc(fm)+'&lt;/p&gt;';&#13;
-      dr+='&lt;/div&gt;';}&#13;
-     dr+='&lt;label&gt;Note (optional, added to each task)&lt;input name="note" maxlength="300" value=""/&gt;&lt;/label&gt;&lt;div class="stickyb"&gt;&lt;button type="submit"&gt;'+(anyBad?'Retry selected':'Complete selected')+'&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;/section&gt;';&#13;
-    }else if(!pend.length){dr+='&lt;section&gt;&lt;p class="muted"&gt;All tasks are complete.&lt;/p&gt;&lt;/section&gt;';}&#13;
-   }&#13;
-   if(donel.length){dr+='&lt;section&gt;&lt;h4&gt;Completed&lt;/h4&gt;';for(var di2=0;di2&lt;donel.length;di2++){var dn=donel[di2];if(!(hr&amp;&amp;it)&amp;&amp;!dn.vis)continue;dr+='&lt;div class="task"&gt;&lt;div&gt;&lt;b&gt;'+esc(dn.title)+'&lt;/b&gt;&lt;small&gt;'+esc(dn.team)+' team'+(dn.at?' &amp;#183; '+esc(dn.at):'')+'&lt;/small&gt;&lt;/div&gt;&lt;span class="pill ok"&gt;Done&lt;/span&gt;&lt;/div&gt;'+(dn.dev?'&lt;p class="ev"&gt;'+esc(dn.dev)+'&lt;/p&gt;':'');}dr+='&lt;/section&gt;';}&#13;
-   dr+='&lt;section&gt;&lt;h4&gt;Activity&lt;/h4&gt;';&#13;
-   var nl=new GlideRecord(P+'notification_log');nl.addQuery('u_application',joiner);nl.orderByDesc('sys_created_on');nl.setLimit(5);nl.query();var nn=0;&#13;
-   while(nl.next()){nn++;dr+='&lt;p class="ev"&gt;'+esc((''+nl.getValue('sys_created_on')).substring(0,16))+' &amp;#183; '+esc(nl.getValue('u_subject'))+'&lt;/p&gt;';}&#13;
-   if(!nn)dr+='&lt;p class="muted"&gt;No activity recorded.&lt;/p&gt;';&#13;
-   dr+='&lt;/section&gt;';&#13;
-  }&#13;
-  dr+='&lt;/aside&gt;';drawer=dr;&#13;
- }else{c.msg=c.msg||'That joiner was not found.';}&#13;
-}&#13;
-var adm=gs.hasRole('admin')?'&lt;form method="post" class="maint"&gt;&lt;input type="hidden" name="sysparm_action" value="recount_all"/&gt;&lt;input type="hidden" name="el_token" value="'+esc(token2)+'"/&gt;&lt;button type="submit" class="secondary"&gt;Recalculate open-task counts&lt;/button&gt;&lt;/form&gt;':'';&#13;
-c.body=(staff?kp:'')+'&lt;div class="panel"&gt;'+form+(chips?'&lt;div class="chips"&gt;'+chips+'&lt;/div&gt;':'')+tabs+'&lt;div class="tw"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Employee&lt;/th&gt;&lt;th&gt;Application&lt;/th&gt;&lt;th&gt;Role / dept&lt;/th&gt;&lt;th&gt;Joining&lt;/th&gt;&lt;th&gt;Priority&lt;/th&gt;&lt;th&gt;IT progress&lt;/th&gt;&lt;th&gt;Day-1 readiness&lt;/th&gt;&lt;th&gt;Account&lt;/th&gt;&lt;th&gt;&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;'+tr+'&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;'+pager+'&lt;/div&gt;'+adm+drawer;&#13;
-}catch(e){c.msg=e.message||(''+e);c.err=true;}&#13;
-c.msg=new ElExperience().clean(c.msg);c;&#13;
-]]&gt;&lt;/g:evaluate&gt;&#13;
-&lt;g:evaluate var="jvar_ui" object="true"&gt;var u=new ElExperience();({css:u.css(),header:u.header("onboarding"),footer:u.footer()});&lt;/g:evaluate&gt;&lt;html&gt;&lt;head&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"/&gt;&lt;title&gt;EL Onboarding&lt;/title&gt;&lt;g:no_escape&gt;${jvar_ui.css}&lt;/g:no_escape&gt;&#13;
-&lt;style&gt;&#13;
-.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:14px 0}.kpis .k{display:block;background:#fff;border:1px solid #dde5ec;border-top:3px solid #14b8a6;border-radius:8px;padding:12px 14px;text-decoration:none;color:inherit}.kpis .k b{font-size:26px;display:block}.kpis .k small{color:#5b6b7c}.kpis .k.r{border-top-color:#dc2626}.kpis .k.r b{color:#b91c1c}&#13;
-.panel{background:#fff;border:1px solid #dde5ec;border-radius:8px;margin-bottom:24px}.fbar{padding:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fbar .srch{flex:1;min-width:260px;padding:10px 12px;border:1px solid #c5d1dc;border-radius:6px}.fbar button{padding:10px 16px}&#13;
-.filters{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}.filters select{width:auto;min-width:170px;flex:0 0 auto;margin:0;padding:7px 10px;border:1px solid #c5d1dc;border-radius:6px;background:#fff}.fbar{margin:0}.fbar .srch{width:auto;margin:0}.fbar button{margin:0;width:auto}.clr{margin-left:auto;font-size:13px}&#13;
-.chips{padding:0 14px 8px}.chip{display:inline-block;background:#e6f7f5;color:#0f766e;border-radius:12px;padding:3px 10px;font-size:12px;margin-right:6px;text-decoration:none}&#13;
-.tabs{display:flex;gap:26px;padding:0 14px;border-bottom:1px solid #dde5ec}.tabs a{padding:12px 0;color:#5b6b7c;text-decoration:none}.tabs a.on{color:#0f2a43;font-weight:600;border-bottom:3px solid #14b8a6}&#13;
-.tw{overflow-x:auto}.panel table{width:100%;border-collapse:collapse}.panel th{text-align:left;font-size:11px;text-transform:uppercase;color:#5b6b7c;padding:10px 14px;background:#f8fafc}.panel td{padding:11px 14px;border-top:1px solid #edf1f5;vertical-align:middle}.panel td small{display:block;color:#5b6b7c}.empty{text-align:center;color:#5b6b7c;padding:28px}&#13;
-.b{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;color:#fff}.crit{background:#dc2626}.high{background:#c2410c}.med{background:#a16207}.low{background:#15803d}.done{background:#0f766e}&#13;
-.bar{height:7px;background:#e5ebf1;border-radius:4px;width:90px;display:inline-block;vertical-align:middle;margin-right:8px}.bar i{display:block;height:100%;border-radius:4px;background:#14b8a6}&#13;
-.vlink{font-weight:600}.foot{display:flex;justify-content:space-between;padding:12px 14px;color:#5b6b7c;border-top:1px solid #edf1f5}.pgs a,.pgs b,.pgs .dis{display:inline-block;padding:4px 10px;margin-left:4px;border-radius:6px}.pgs a{border:1px solid #c5d1dc;text-decoration:none}.pgs .cur{background:#0f2a43;color:#fff}.pgs .dis{color:#9aa8b6}&#13;
-.qt{border:1px solid #dde5ec;border-radius:8px;padding:10px 12px;margin:8px 0}.qt.bad{border-color:#c0392b;background:#fff6f5}.qt label{display:block;margin-top:6px;font-size:13px}.qt .qh{margin:0}.qt input[type=text],.qt input:not([type]){display:block;width:100%;margin-top:4px}.cks label{display:inline-block;margin-right:14px}.sla{font-size:11px;color:#5b6b7b;margin-left:8px}.sla.od{color:#b42318;font-weight:700}.errm{color:#a32018;font-size:12px;margin:6px 0 0}.rs{padding:6px 10px;border-radius:6px;margin:4px 0;font-size:13px}.rs.ok{background:#e7f6ee;color:#146c43}.rs.bad{background:#fde8e6;color:#a32018}.stickyb{position:sticky;bottom:-20px;background:#fff;padding:12px 0;border-top:1px solid #dde5ec;margin-top:10px}.bar.big{display:inline-block;width:70%;vertical-align:middle}.dim{position:fixed;inset:0;background:rgba(15,42,67,.35);z-index:50}.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:#fff;z-index:51;padding:20px 24px;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.25)}.drawer .close{float:right}.drawer h2{margin:0}.drawer section{border-top:1px solid #edf1f5;padding:12px 0}.drawer h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;color:#5b6b7c}&#13;
-.g2{display:grid;grid-template-columns:1fr 1.6fr;gap:4px 16px}.g2 span{color:#5b6b7c}.task{display:flex;justify-content:space-between;padding:6px 0}.task small{display:block;color:#5b6b7c}.pill{border-radius:10px;padding:2px 9px;font-size:11px;font-weight:700;height:fit-content}.pill.ok{background:#d1fae5;color:#065f46}.pill.pe{background:#fef3c7;color:#92400e}.ev{margin:2px 0 6px;color:#374151;font-size:13px}.cf label{display:block;margin:6px 0}.cf textarea,.cf input{width:100%}.prev{background:#f8fafc;border:1px solid #dde5ec;border-radius:8px;padding:10px 12px;margin-bottom:10px}.cb{display:block;margin-top:6px}&#13;
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}&#13;
-&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;div class="el-app"&gt;&lt;g:no_escape&gt;${jvar_ui.header}&lt;/g:no_escape&gt;&lt;main&gt;&lt;div class="page-heading"&gt;&lt;div&gt;&lt;p class="eyebrow"&gt;Employee Lifecycle&lt;/p&gt;&lt;h1&gt;${jvar_c.title}&lt;/h1&gt;&lt;p class="subtitle"&gt;${jvar_c.sub}&lt;/p&gt;&lt;/div&gt;&lt;g:no_escape&gt;${jvar_c.btns}&lt;/g:no_escape&gt;&lt;/div&gt;&lt;p role="status"&gt;${jvar_c.msg}&lt;/p&gt;&lt;j:if test="${jvar_c.allowed}"&gt;&lt;g:no_escape&gt;${jvar_c.body}&lt;/g:no_escape&gt;&lt;/j:if&gt;&lt;/main&gt;&lt;g:no_escape&gt;${jvar_ui.footer}&lt;/g:no_escape&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;&lt;/j:jelly&gt;&#13;
 </html>
         <name>el_onboarding</name>
         <processing_script/>
@@ -215,13 +218,13 @@ c.msg=new ElExperience().clean(c.msg);c;&#13;
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-10-30 11:31:55</sys_created_on>
         <sys_id>504d217c471893102c35dbe4116d4361</sys_id>
-        <sys_mod_count>38</sys_mod_count>
+        <sys_mod_count>41</sys_mod_count>
         <sys_name>el_onboarding</sys_name>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_ui_page_504d217c471893102c35dbe4116d4361</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-03 04:12:25</sys_updated_on>
+        <sys_updated_on>2026-12-07 05:28:31</sys_updated_on>
     </sys_ui_page>
 </record_update>

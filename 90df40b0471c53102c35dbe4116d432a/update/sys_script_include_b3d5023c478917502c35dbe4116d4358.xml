@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElAssetCmdbSync</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Graceful CMDB/Asset sync helper and structured assignment history logger for x_1925675_employ_0_device.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElAssetCmdbSync</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElAssetCmdbSync = Class.create();
+ElAssetCmdbSync.prototype = {
+    DEVICE_TABLE: 'x_1925675_employ_0_device',
+    PROP_WRITE_BACK: 'x_1925675_employ_0.cmdb.write_back',
+
+    _role: function(r) {
+        return gs.hasRole('admin') || gs.hasRole('x_1925675_employ_0.' + r);
+    },
+
+    _warrantyField: function(gr) {
+        if (gr.isValidField('u_warranty_end')) return 'u_warranty_end';
+        if (gr.isValidField('u_warranty_expires')) return 'u_warranty_expires';
+        return '';
+    },
+
+    buildHistoryJson: function(existingRaw, action, details) {
+        var list = [];
+        if (existingRaw) {
+            try {
+                var parsed = JSON.parse('' + existingRaw);
+                if (parsed && typeof parsed.length === 'number') {
+                    list = parsed;
+                }
+            } catch (e) {
+                list = [{ ts: '', action: 'legacy', details: '' + existingRaw }];
+            }
+        }
+        list.push({
+            ts: '' + new GlideDateTime(),
+            action: '' + (action || 'event'),
+            user: '' + gs.getUserName(),
+            details: details || {}
+        });
+        var out = JSON.stringify(list);
+        while (out.length > 3800 && list.length > 1) {
+            list.shift();
+            out = JSON.stringify(list);
+        }
+        return out;
+    },
+
+    appendHistory: function(deviceId, action, details) {
+        if (!this._role('it')) {
+            throw new Error('IT or admin role required');
+        }
+        var d = new GlideRecord(this.DEVICE_TABLE);
+        if (!deviceId || !d.get('' + deviceId)) {
+            throw new Error('Device missing');
+        }
+        if (!d.isValidField('u_assignment_history')) {
+            return false;
+        }
+        var nextJson = this.buildHistoryJson(d.getValue('u_assignment_history'), action, details);
+        new ElDeviceInventory()._write7('' + deviceId, { u_assignment_history: nextJson });
+        return true;
+    },
+
+    findCmdbAndAsset: function(serial, assetTag) {
+        var res = {
+            cmdb_ci: '',
+            asset: '',
+            manufacturer: '',
+            warranty_end: '',
+            warnings: []
+        };
+        serial = ('' + (serial || '')).trim();
+        assetTag = ('' + (assetTag || '')).trim();
+        if (!serial && !assetTag) {
+            return res;
+        }
+
+        // Read-only lookup on cmdb_ci with cross-scope safety
+        try {
+            var ci = new GlideRecord('cmdb_ci');
+            if (ci.isValid()) {
+                var qc = null;
+                if (serial) {
+                    qc = ci.addQuery('serial_number', serial);
+                }
+                if (assetTag) {
+                    if (qc) qc.addOrCondition('asset_tag', assetTag);
+                    else ci.addQuery('asset_tag', assetTag);
+                }
+                ci.setLimit(1);
+                ci.query();
+                if (ci.next()) {
+                    res.cmdb_ci = '' + ci.getUniqueValue();
+                    if (!res.manufacturer && ci.getDisplayValue('manufacturer')) {
+                        res.manufacturer = '' + ci.getDisplayValue('manufacturer');
+                    }
+                    if (!res.warranty_end && ci.isValidField('warranty_expiration') && ci.getValue('warranty_expiration')) {
+                        res.warranty_end = '' + ci.getValue('warranty_expiration');
+                    }
+                }
+            }
+        } catch (e1) {
+            res.warnings.push('cmdb_ci read skipped: ' + e1.message);
+        }
+
+        // Read-only lookup on alm_hardware with cross-scope safety
+        try {
+            var hw = new GlideRecord('alm_hardware');
+            if (hw.isValid()) {
+                var qh = null;
+                if (serial) {
+                    qh = hw.addQuery('serial_number', serial);
+                }
+                if (assetTag) {
+                    if (qh) qh.addOrCondition('asset_tag', assetTag);
+                    else hw.addQuery('asset_tag', assetTag);
+                }
+                hw.setLimit(1);
+                hw.query();
+                if (hw.next()) {
+                    res.asset = '' + hw.getUniqueValue();
+                    if (!res.cmdb_ci && hw.getValue('ci')) {
+                        res.cmdb_ci = '' + hw.getValue('ci');
+                    }
+                    if (!res.manufacturer && hw.getDisplayValue('manufacturer')) {
+                        res.manufacturer = '' + hw.getDisplayValue('manufacturer');
+                    }
+                    if (!res.warranty_end && hw.isValidField('warranty_expiration') && hw.getValue('warranty_expiration')) {
+                        res.warranty_end = '' + hw.getValue('warranty_expiration');
+                    }
+                }
+            }
+        } catch (e2) {
+            res.warnings.push('alm_hardware read skipped: ' + e2.message);
+        }
+
+        return res;
+    },
+
+    syncDevice: function(deviceId, opts) {
+        if (!this._role('it')) {
+            throw new Error('IT or admin role required');
+        }
+        opts = opts || {};
+        var d = new GlideRecord(this.DEVICE_TABLE);
+        if (!deviceId || !d.get('' + deviceId)) {
+            throw new Error('Device missing');
+        }
+
+        var serial = '' + (d.getValue('u_serial_number') || '');
+        var assetTag = '' + (d.getValue('u_asset_tag') || '');
+        var lookup = this.findCmdbAndAsset(serial, assetTag);
+
+        var vals = {};
+        var syncedFields = [];
+        var ciId = opts.cmdbCi || opts.u_cmdb_ci || lookup.cmdb_ci;
+        var assetId = opts.asset || opts.u_asset || lookup.asset;
+        var mfg = opts.manufacturer || opts.u_manufacturer || lookup.manufacturer;
+        var warr = opts.warrantyEnd || opts.warrantyExpires || opts.u_warranty_end || opts.u_warranty_expires || lookup.warranty_end;
+        var cat = opts.category || opts.u_category;
+
+        if (ciId && d.isValidField('u_cmdb_ci')) {
+            vals.u_cmdb_ci = '' + ciId;
+            syncedFields.push('u_cmdb_ci');
+        }
+        if (assetId && d.isValidField('u_asset')) {
+            vals.u_asset = '' + assetId;
+            syncedFields.push('u_asset');
+        }
+        if (mfg && d.isValidField('u_manufacturer')) {
+            vals.u_manufacturer = ('' + mfg).substring(0, 80);
+            syncedFields.push('u_manufacturer');
+        }
+        var wf = this._warrantyField(d);
+        if (warr && wf) {
+            vals[wf] = ('' + warr).substring(0, 10);
+            syncedFields.push(wf);
+        }
+        if (cat && d.isValidField('u_category')) {
+            vals.u_category = '' + cat;
+            syncedFields.push('u_category');
+        }
+
+        // Optional cross-scope write-back to alm_hardware / cmdb_ci when explicitly enabled
+        var doWriteBack = opts.writeBack === true || ('' + gs.getProperty(this.PROP_WRITE_BACK, 'false')) === 'true';
+        if (doWriteBack && (ciId || assetId)) {
+            var devStatus = '' + d.getValue('u_status');
+            var assignedTo = '' + (d.getValue('u_assigned_to') || '');
+            var installStatus = devStatus === 'assigned' ? 1 : (devStatus === 'retired' ? 7 : 6);
+            if (assetId) {
+                try {
+                    var hw = new GlideRecord('alm_hardware');
+                    if (hw.isValid() && hw.get('' + assetId)) {
+                        hw.setValue('install_status', installStatus);
+                        if (devStatus === 'assigned' && assignedTo) {
+                            hw.setValue('assigned_to', assignedTo);
+                        } else if (devStatus === 'in_stock' || devStatus === 'returned') {
+                            hw.setValue('assigned_to', '');
+                        }
+                        hw.update();
+                    }
+                } catch (e3) {
+                    lookup.warnings.push('alm_hardware write-back skipped: ' + e3.message);
+                }
+            }
+            if (ciId) {
+                try {
+                    var ci = new GlideRecord('cmdb_ci');
+                    if (ci.isValid() && ci.get('' + ciId)) {
+                        ci.setValue('install_status', installStatus);
+                        if (devStatus === 'assigned' && assignedTo) {
+                            ci.setValue('assigned_to', assignedTo);
+                        } else if (devStatus === 'in_stock' || devStatus === 'returned') {
+                            ci.setValue('assigned_to', '');
+                        }
+                        ci.update();
+                    }
+                } catch (e4) {
+                    lookup.warnings.push('cmdb_ci write-back skipped: ' + e4.message);
+                }
+            }
+        }
+
+        if (d.isValidField('u_assignment_history')) {
+            vals.u_assignment_history = this.buildHistoryJson(
+                d.getValue('u_assignment_history'),
+                'cmdb_sync',
+                { cmdb_ci: ciId || '', asset: assetId || '', warnings: lookup.warnings }
+            );
+            syncedFields.push('u_assignment_history');
+        }
+
+        if (syncedFields.length > 0) {
+            new ElDeviceInventory()._write7('' + deviceId, vals);
+        }
+
+        return {
+            ok: true,
+            device_id: '' + deviceId,
+            cmdb_ci: ciId || '',
+            asset: assetId || '',
+            synced_fields: syncedFields,
+            warnings: lookup.warnings
+        };
+    },
+
+    type: 'ElAssetCmdbSync'
+};]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:06:34</sys_created_on>
+        <sys_id>b3d5023c478917502c35dbe4116d4358</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>ElAssetCmdbSync</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_b3d5023c478917502c35dbe4116d4358</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:06:34</sys_updated_on>
+    </sys_script_include>
+</record_update>

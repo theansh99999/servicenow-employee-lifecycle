@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElOfferDocument</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Offer letter: builds the branded offer letter PDF and attaches it to the offer.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElOfferDocument</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElOfferDocument = Class.create();
+ElOfferDocument.prototype = {
+ P:'x_1925675_employ_0_',
+ _esc:function(s){s=''+(s==null?'':s);return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');},
+ _inr:function(n){
+  n=Math.abs(parseInt(n,10)||0);
+  var s=''+n;
+  if(s.length<=3)return s;
+  var last=s.slice(-3);var rest=s.slice(0,-3);var out='';
+  while(rest.length>2){out=','+rest.slice(-2)+out;rest=rest.slice(0,-2);}
+  return (rest+out)+','+last;
+ },
+ _date:function(gdt){
+  var d=(''+gdt).substring(0,10).split('-');
+  var m=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return parseInt(d[2],10)+' '+m[parseInt(d[1],10)-1]+' '+d[0];
+ },
+ // Ensures the immutable offer reference exists; returns it.
+ _reference:function(o){
+  var r0=o.getValue('u_offer_reference');
+  if(r0)return ''+r0;
+  var y=(''+new GlideDateTime()).substring(0,4);
+  var token=(''+o.getUniqueValue()).replace(/[^a-z0-9]/g,'').substring(0,6).toUpperCase();
+  r='EL-OFR-'+y+'-'+token;
+  var g=new GlideRecord(this.P+'offer');g.addQuery('u_offer_reference',r);g.setLimit(1);g.query();
+  if(g.next())token=(''+gs.generateGUID()).substring(0,6).toUpperCase(),r='EL-OFR-'+y+'-'+token;
+  o.setValue('u_offer_reference',r);o.update();
+  return r;
+ },
+ // Builds and attaches the offer letter PDF. expiresOn: GlideDateTime string of validity end.
+ // Returns the attachment sys_id; throws when the letter cannot be produced.
+ generate:function(offerId,expiresOn){
+  if(!(gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr')||gs.hasRole('x_1925675_employ_0.hr_manager')||gs.hasRole('x_1925675_employ_0.it_staff')))throw new Error('Not allowed');
+  var o=new GlideRecord(this.P+'offer');if(!o.get(offerId))throw new Error('Offer missing');
+  var st=''+o.getValue('u_status');
+  if(st!='approved'&&st!='sent'&&st!='expired')throw new Error('An offer letter can only be generated after approval');
+  var ref=this._reference(o);
+  var app=new GlideRecord(this.P+'application');if(!app.get(o.getValue('u_application')))throw new Error('Application missing');
+  var cand=new GlideRecord(this.P+'candidate');if(!cand.get(app.getValue('u_candidate')))throw new Error('Candidate missing');
+  var job=new GlideRecord(this.P+'job');job.get(app.getValue('u_job'));
+  var name=this._esc(cand.getValue('u_name'));
+  var title=this._esc(job.getValue('u_title'));
+  var dept=this._esc(job.getValue('u_department'));
+  var amtN=parseInt(o.getValue('u_amount'),10);
+  var ctc=amtN>0?('INR '+this._inr(amtN)+' per annum'):'As per the agreed compensation';
+  var jd0=app.getValue('u_joining_date');
+  var joining=jd0?this._date((''+jd0).substring(0,10)+' 00:00:00'):'To be confirmed with HR';
+  var valid=this._date(expiresOn);
+  var today=this._date(new GlideDateTime());
+  var h='';
+  h+='<div style="font-family:Helvetica,Arial,sans-serif;color:#1f2937;max-width:700px;margin:0 auto;line-height:1.55;font-size:13px;">';
+  h+='<div style="border-bottom:3px solid #1e3a5f;padding-bottom:10px;margin-bottom:22px;">';
+  h+='<div style="font-size:20px;font-weight:bold;color:#1e3a5f;letter-spacing:0.5px;">EL Technologies</div>';
+  h+='<div style="font-size:11px;color:#6b7280;">Human Resources</div></div>';
+  h+='<div style="font-size:11px;color:#6b7280;margin-bottom:16px;">Reference: '+this._esc(ref)+' &nbsp;|&nbsp; Date: '+today+'</div>';
+  h+='<p style="margin:0 0 14px 0;">Dear '+name+',</p>';
+  h+='<p>We are pleased to offer you the position of <b>'+title+'</b> in the '+dept+' team at EL Technologies.</p>';
+  h+='<table style="border-collapse:collapse;margin:8px 0 16px 0;">';
+  h+='<tr><td style="padding:6px 24px 6px 0;color:#6b7280;vertical-align:top;">Position</td><td style="padding:6px 0;font-weight:bold;">'+title+'</td></tr>';
+  h+='<tr><td style="padding:6px 24px 6px 0;color:#6b7280;vertical-align:top;">Department</td><td style="padding:6px 0;">'+dept+'</td></tr>';
+  h+='<tr><td style="padding:6px 24px 6px 0;color:#6b7280;vertical-align:top;">Annual compensation</td><td style="padding:6px 0;">'+ctc+'</td></tr>';
+  h+='<tr><td style="padding:6px 24px 6px 0;color:#6b7280;vertical-align:top;">Proposed joining date</td><td style="padding:6px 0;">'+joining+'</td></tr>';
+  h+='<tr><td style="padding:6px 24px 6px 0;color:#6b7280;vertical-align:top;">Offer valid until</td><td style="padding:6px 0;">'+valid+'</td></tr></table>';
+  h+='<p style="margin:0 0 6px 0;font-weight:bold;">Terms</p><ul style="margin:0 0 16px 0;padding-left:18px;">';
+  h+='<li style="margin-bottom:4px;">Your employment is subject to satisfactory verification of the information you provided.</li>';
+  h+='<li style="margin-bottom:4px;">The annual compensation stated above is payable subject to statutory deductions.</li>';
+  h+='<li>Please respond to this offer by '+valid+', after which it lapses.</li></ul>';
+  h+='<p>We look forward to welcoming you.</p>';
+  h+='<p style="margin-bottom:2px;">Warm regards,</p><p style="margin:0;">Human Resources<br/>EL Technologies</p>';
+  h+='<div style="border-top:1px solid #e5e7eb;margin-top:26px;padding-top:8px;font-size:10px;color:#9ca3af;">This is a system-generated letter and does not require a signature. Reference '+this._esc(ref)+'.</div>';
+  h+='</div>';
+  var pdf=new sn_pdfgeneratorutils.PDFGenerationAPI();
+  pdf.convertToPDF(h,this.P+'offer',offerId,ref);
+  var a=new GlideRecord('sys_attachment');a.addQuery('table_sys_id',offerId);a.orderByDesc('sys_created_on');a.setLimit(1);a.query();
+  if(!a.next())throw new Error('The offer letter could not be generated');
+  return ''+a.getUniqueValue();
+ },
+ type:'ElOfferDocument'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 07:34:46</sys_created_on>
+        <sys_id>f10dfbef47741f102c35dbe4116d43dc</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElOfferDocument</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_f10dfbef47741f102c35dbe4116d43dc</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-03 07:39:23</sys_updated_on>
+    </sys_script_include>
+</record_update>

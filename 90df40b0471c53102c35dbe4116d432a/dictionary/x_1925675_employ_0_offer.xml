@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><database>
     <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="ecd01034471c53102c35dbe4116d4368" label="El Offer" max_length="40" name="x_1925675_employ_0_offer" type="collection">
+        <element label="Offer valid until" max_length="40" name="u_expires_on" type="glide_date_time"/>
         <element label="Approval note" max_length="200" name="u_approval_note" type="string"/>
         <element label="Candidate response note" max_length="200" name="u_response_note" type="string"/>
         <element label="Joining date" max_length="40" name="u_joining_date" type="glide_date"/>
@@ -9,6 +10,7 @@
         <element choice="1" label="Status" max_length="40" name="u_status" type="choice">
             <choice>
                 <element inactive_on_update="false" label="Sent" sequence="4" value="sent"/>
+                <element inactive_on_update="false" label="Expired" sequence="45" value="expired"/>
                 <element inactive_on_update="false" label="Declined" sequence="6" value="declined"/>
                 <element inactive_on_update="false" label="Pending approval" sequence="2" value="pending_approval"/>
                 <element inactive_on_update="false" label="Accepted" sequence="5" value="accepted"/>
@@ -18,8 +20,12 @@
                 <element inactive_on_update="false" label="Approval rejected" sequence="35" value="approval_rejected"/>
             </choice>
         </element>
+        <element label="Revision" max_length="40" name="u_revision" type="integer"/>
+        <element label="Offer letter attachment" max_length="40" name="u_offer_pdf_attachment" type="string"/>
         <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
+        <element label="Sent on" max_length="40" name="u_sent_on" type="glide_date_time"/>
         <element label="Offer amount" max_length="40" name="u_amount" type="integer"/>
+        <element label="Offer reference" max_length="40" name="u_offer_reference" type="string"/>
         <index name="index">
             <element name="u_application"/>
         </index>

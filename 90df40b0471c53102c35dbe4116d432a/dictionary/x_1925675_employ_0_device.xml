@@ -1,25 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?><database>
     <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="1d9c69f8471893102c35dbe4116d43e6" label="EL Device Ledger (Synthetic)" max_length="40" name="x_1925675_employ_0_device" type="collection">
+        <element label="Inspected by" max_length="32" name="u_inspected_by" reference="sys_user" type="reference"/>
+        <element label="Inspection notes" max_length="500" name="u_inspection_notes" type="string"/>
+        <element choice="1" default="laptop" label="Category" max_length="40" name="u_category" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Laptop" sequence="10" value="laptop"/>
+                <element inactive_on_update="false" label="Monitor / Display" sequence="30" value="monitor"/>
+                <element inactive_on_update="false" label="Mobile / Tablet" sequence="40" value="mobile"/>
+                <element inactive_on_update="false" label="Peripherals &amp; Dock" sequence="50" value="peripheral"/>
+                <element inactive_on_update="false" label="Desktop / Workstation" sequence="20" value="desktop"/>
+            </choice>
+        </element>
+        <element label="Manufacturer" max_length="100" name="u_manufacturer" type="string"/>
         <element label="Assigned at" max_length="40" name="u_assigned_at" type="glide_date_time"/>
+        <element label="Inspected at" max_length="40" name="u_inspected_at" type="glide_date_time"/>
         <element label="Asset tag" max_length="80" name="u_asset_tag" type="string"/>
         <element label="Application" max_length="32" name="u_application" reference="x_1925675_employ_0_application" type="reference"/>
         <element label="Status" max_length="40" name="u_status" type="string"/>
         <element label="Origin task idempotency key" max_length="80" name="u_origin_task_key" type="string" unique="true"/>
+        <element label="Inspection status" max_length="40" name="u_inspection_status" type="string"/>
         <element label="Returned at" max_length="40" name="u_returned_at" type="glide_date_time"/>
+        <element label="Hardware Asset" max_length="32" name="u_asset" reference="alm_hardware" type="reference"/>
         <element label="Onboarding assignment key" max_length="80" name="u_assignment_key" type="string" unique="true"/>
         <element label="Model" max_length="100" name="u_model" type="string"/>
+        <element label="Assignment history" max_length="4000" name="u_assignment_history" type="string"/>
+        <element label="CMDB CI" max_length="32" name="u_cmdb_ci" reference="cmdb_ci" type="reference"/>
+        <element label="Warranty end" max_length="40" name="u_warranty_end" type="glide_date"/>
         <element label="Serial number" max_length="100" name="u_serial_number" type="string" unique="true"/>
         <element label="Assigned to" max_length="32" name="u_assigned_to" reference="sys_user" type="reference"/>
         <index name="index">
             <element name="u_application"/>
         </index>
         <index name="index2">
+            <element name="u_asset"/>
+        </index>
+        <index name="index3">
             <element name="u_assigned_to"/>
         </index>
-        <index name="index3" unique="true">
+        <index name="index4">
+            <element name="u_cmdb_ci"/>
+        </index>
+        <index name="index5">
+            <element name="u_inspected_by"/>
+        </index>
+        <index name="index6" unique="true">
             <element name="u_origin_task_key"/>
         </index>
-        <index name="index4" unique="true">
+        <index name="index7" unique="true">
             <element name="u_serial_number"/>
         </index>
     </element>

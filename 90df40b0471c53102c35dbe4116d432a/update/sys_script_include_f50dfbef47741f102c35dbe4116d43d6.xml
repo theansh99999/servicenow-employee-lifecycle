@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElOfferExpiry</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Offer validity: expiry checks, lazy flip, daily sweep and manager extension.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>ElOfferExpiry</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElOfferExpiry = Class.create();
+ElOfferExpiry.prototype = {
+ P:'x_1925675_employ_0_',
+ PROP_DAYS:'x_1925675_employ_0.offer_validity_days',
+ validityDays:function(){
+  var d=parseInt(gs.getProperty(this.PROP_DAYS,'7'),10);
+  if(isNaN(d)||d<0||d>30)d=7;
+  return d;
+ },
+ isExpired:function(o){
+  var ex=o.getValue('u_expires_on');
+  if(!ex)return false;
+  return (''+ex)<=new GlideDateTime().getValue();
+ },
+ // Lazy flip: a sent offer past its validity becomes expired. Returns true when the offer is expired after this call.
+ markIfExpired:function(offerId){
+  var o=new GlideRecord(this.P+'offer');if(!o.get(offerId))return false;
+  if(o.getValue('u_status')!='sent')return false;
+  if(!this.isExpired(o))return false;
+  gs.getSession().putClientData('el_offer_expire',''+gs.getUserID()+':'+offerId);
+  var ok=false;
+  try{o.setValue('u_status','expired');ok=!!o.update();}
+  finally{gs.getSession().putClientData('el_offer_expire','');}
+  return ok;
+ },
+ sweep:function(){
+  var n=0;var ids=[];
+  var o=new GlideRecord(this.P+'offer');o.addQuery('u_status','sent');o.addQuery('u_expires_on','<=',new GlideDateTime().getValue());o.query();
+  while(o.next())ids.push(''+o.getUniqueValue());
+  for(var i=0;i<ids.length;i++)if(this.markIfExpired(ids[i]))n++;
+  return n;
+ },
+ extend:function(offerId,days,reason){
+  if(!(gs.hasRole('admin')||gs.hasRole('x_1925675_employ_0.hr_manager')))throw new Error('Only the HR manager can extend an offer');
+  days=parseInt(days,10);if(!(days>=1&&days<=30))throw new Error('Extension must be 1 to 30 days');
+  reason=(''+(reason||'')).trim();if(reason.length<8||reason.length>300)throw new Error('Give a reason for the extension (8-300 characters)');
+  var o=new GlideRecord(this.P+'offer');if(!o.get(offerId))throw new Error('Offer missing');
+  if(o.getValue('u_status')!='expired')throw new Error('Only an expired offer can be extended');
+  var ex=new GlideDateTime();ex.addDaysUTC(days);
+  var att='';
+  try{att=new ElOfferDocument().generate(offerId,ex.getValue());}catch(e){throw new Error('The refreshed offer letter could not be generated, so the offer was not extended. Try again.');}
+  gs.getSession().putClientData('el_offer_extend',''+gs.getUserID()+':'+offerId);
+  try{
+   o.setValue('u_expires_on',ex);o.setValue('u_status','sent');o.setValue('u_offer_pdf_attachment',att);
+   if(!o.update())throw new Error('Extension was not accepted');
+  }finally{gs.getSession().putClientData('el_offer_extend','');}
+  var n=new GlideRecord(this.P+'notification_log');n.initialize();
+  n.u_application=o.getValue('u_application');n.u_type='offer_extended';n.u_recipient='el.hr.manager@example.invalid';
+  n.u_subject='Offer validity extended';
+  n.u_body='Offer '+(o.getValue('u_offer_reference')||offerId)+' was extended by '+days+' day'+(days>1?'s':'')+', valid until '+(''+ex).substring(0,10)+'. Reason: '+reason;
+  n.u_task_event_key='extend:'+offerId+':'+new GlideDateTime().getNumericValue();
+  n.insert();
+  return ex.getValue();
+ },
+ type:'ElOfferExpiry'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 07:34:46</sys_created_on>
+        <sys_id>f50dfbef47741f102c35dbe4116d43d6</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElOfferExpiry</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_f50dfbef47741f102c35dbe4116d43d6</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-03 07:39:23</sys_updated_on>
+    </sys_script_include>
+</record_update>

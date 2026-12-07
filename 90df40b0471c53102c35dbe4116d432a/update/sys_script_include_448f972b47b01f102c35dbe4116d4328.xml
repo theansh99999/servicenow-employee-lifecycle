@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_1925675_employ_0.ElAccountSetup</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description/>
+        <mobile_callable>false</mobile_callable>
+        <name>ElAccountSetup</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var ElAccountSetup = Class.create();
+ElAccountSetup.prototype = {
+ P:'x_1925675_employ_0_',
+ _hash:function(t){return ''+new GlideDigest().getSHA256Hex(''+t);},
+ issue:function(candidateId){
+  var c=new GlideRecord(this.P+'candidate');if(!c.get(candidateId))throw new Error('Candidate missing');
+  if(!c.getValue('u_user'))throw new Error('Candidate has no user account');
+  var u=new GlideRecord('sys_user');if(!u.get(''+c.getValue('u_user')))throw new Error('User account missing');
+  if(u.getValue('active')!='1'||u.getValue('locked_out')=='1')throw new Error('This account is not active');
+  var raw=(''+gs.generateGUID()).replace(/-/g,'')+(''+gs.generateGUID()).replace(/-/g,'').substring(0,8);
+  var exp=new GlideDateTime();exp.addDaysUTC(1);
+  c.setValue('u_setup_token_hash',this._hash(raw));
+  c.setValue('u_setup_token_expires',''+exp);
+  c.setValue('u_setup_token_used',false);
+  c.setValue('u_setup_attempts',0);
+  if(!c.update())throw new Error('Setup link could not be prepared');
+  return raw;
+ },
+ setPassword:function(token,pwd){
+  token=''+(token||'');pwd=''+(pwd||'');
+  if(!token)throw new Error('The setup link is missing or incomplete.');
+  if(pwd.length<8)throw new Error('Password must be at least 8 characters.');
+  if(!/[a-zA-Z]/.test(pwd)||!/[0-9]/.test(pwd))throw new Error('Password must include both letters and numbers.');
+  var c=new GlideRecord(this.P+'candidate');c.addQuery('u_setup_token_hash',this._hash(token));c.query();
+  if(!c.next())throw new Error('This setup link is not valid. Ask HR to send a new one.');
+  if(c.getValue('u_setup_token_used')=='1')throw new Error('This setup link was already used. Ask HR to send a new one.');
+  var exp=c.getValue('u_setup_token_expires');
+  if(!exp||new GlideDateTime(''+exp).before(new GlideDateTime()))throw new Error('This setup link has expired. Ask HR to send a new one.');
+  var attempts=parseInt(c.getValue('u_setup_attempts')||'0',10);
+  if(attempts>=5)throw new Error('Too many attempts with this link. Ask HR to send a new one.');
+  c.setValue('u_setup_attempts',attempts+1);c.update();
+  var u=new GlideRecord('sys_user');if(!u.get(''+c.getValue('u_user')))throw new Error('User account missing.');
+  if(u.getValue('active')!='1'||u.getValue('locked_out')=='1')throw new Error('This account is not active.');
+  u.user_password.setDisplayValue(pwd);
+  u.setValue('password_needs_reset',false);
+  if(!u.update())throw new Error('The password could not be saved. Ask HR for help.');
+  c.setValue('u_setup_token_used',true);c.setValue('u_setup_token_hash','');c.update();
+  var em=''+u.getValue('email');
+  var app=new GlideRecord(this.P+'application');app.addQuery('u_candidate',''+c.getUniqueValue());app.orderByDesc('sys_created_on');app.setLimit(1);app.query();
+  var nl=new GlideRecord(this.P+'notification_log');nl.initialize();
+  nl.setValue('u_type','account_setup_complete');
+  nl.setValue('u_recipient',em);
+  nl.setValue('u_subject','Password set for account '+u.getValue('user_name'));
+  nl.setValue('u_body','The password for employee account '+u.getValue('user_name')+' was set through the one-time setup link. The link has been used and is no longer valid.');
+  if(app.next())nl.setValue('u_application',''+app.getUniqueValue());
+  nl.setValue('u_task_event_key','setupdone:'+c.getUniqueValue()+':'+new GlideDateTime().getNumericValue());
+  nl.insert();
+  return true;
+ },
+ type:'ElAccountSetup'
+};
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-03 05:25:45</sys_created_on>
+        <sys_id>448f972b47b01f102c35dbe4116d4328</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>ElAccountSetup</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_script_include_448f972b47b01f102c35dbe4116d4328</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-03 05:39:00</sys_updated_on>
+    </sys_script_include>
+</record_update>

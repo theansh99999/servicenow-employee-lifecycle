@@ -9,6 +9,7 @@
         <element label="Completed at" max_length="40" name="u_completed_at" type="glide_date_time"/>
         <element label="Assigned to" max_length="32" name="u_assigned_to" reference="sys_user" type="reference"/>
         <element label="Team" max_length="40" name="u_team" type="string"/>
+        <element label="Due at" max_length="40" name="u_due_at" type="glide_date_time"/>
         <index name="index">
             <element name="u_application"/>
         </index>

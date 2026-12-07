@@ -1,9 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?><database>
     <element attributes="enforce_dot_walk_cross_scope_access=true" db_object_id="33c0dcf0471c53102c35dbe4116d4334" label="EL Job Posting" max_length="40" name="x_1925675_employ_0_job" type="collection">
+        <element label="Closing date" max_length="40" name="u_closing_date" type="glide_date"/>
         <element label="Location" max_length="100" name="u_location" type="string"/>
+        <element label="Published at" max_length="40" name="u_published_at" type="glide_date_time"/>
+        <element label="Closed at" max_length="40" name="u_closed_at" type="glide_date_time"/>
+        <element label="Salary range" max_length="100" name="u_salary_range" type="string"/>
+        <element label="Skills" max_length="500" name="u_skills" type="string"/>
         <element label="Description" max_length="4000" name="u_description" type="string"/>
+        <element choice="1" default="mid" label="Experience level" max_length="40" name="u_experience_level" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Entry Level (0-2 yrs)" sequence="10" value="entry"/>
+                <element inactive_on_update="false" label="Mid Level (2-5 yrs)" sequence="20" value="mid"/>
+                <element inactive_on_update="false" label="Senior (5-8 yrs)" sequence="30" value="senior"/>
+                <element inactive_on_update="false" label="Director / Executive" sequence="50" value="executive"/>
+                <element inactive_on_update="false" label="Lead / Principal (8+ yrs)" sequence="40" value="lead"/>
+            </choice>
+        </element>
         <element label="Openings" max_length="40" name="u_openings" type="integer"/>
+        <element choice="1" default="hybrid" label="Work mode" max_length="40" name="u_work_mode" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Remote" sequence="30" value="remote"/>
+                <element inactive_on_update="false" label="Hybrid" sequence="20" value="hybrid"/>
+                <element inactive_on_update="false" label="On-Site" sequence="10" value="onsite"/>
+            </choice>
+        </element>
+        <element choice="1" default="full_time" label="Employment type" max_length="40" name="u_employment_type" type="choice">
+            <choice>
+                <element inactive_on_update="false" label="Full-Time" sequence="10" value="full_time"/>
+                <element inactive_on_update="false" label="Internship" sequence="40" value="internship"/>
+                <element inactive_on_update="false" label="Contract" sequence="30" value="contract"/>
+                <element inactive_on_update="false" label="Part-Time" sequence="20" value="part_time"/>
+            </choice>
+        </element>
         <element label="Department" max_length="100" name="u_department" type="string"/>
+        <element label="Hiring manager" max_length="32" name="u_hiring_manager" reference="sys_user" type="reference"/>
         <element choice="1" label="Status" max_length="40" name="u_status" type="choice">
             <choice>
                 <element inactive_on_update="false" label="Published" sequence="2" value="published"/>
@@ -12,5 +42,8 @@
             </choice>
         </element>
         <element display="true" label="Title" max_length="160" name="u_title" type="string"/>
+        <index name="index">
+            <element name="u_hiring_manager"/>
+        </index>
     </element>
 </database>

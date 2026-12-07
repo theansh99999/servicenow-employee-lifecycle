@@ -18,7 +18,7 @@
         <filter_condition/>
         <is_rest>false</is_rest>
         <message/>
-        <name>EL - Joined demo onboarding</name>
+        <name>EL - Joined onboarding start</name>
         <order>250</order>
         <priority>100</priority>
         <rest_method/>
@@ -34,15 +34,15 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>db0da93c471893102c35dbe4116d43b0</sys_id>
-        <sys_mod_count>1</sys_mod_count>
-        <sys_name>EL - Joined demo onboarding</sys_name>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>EL - Joined onboarding start</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
         <sys_policy/>
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_db0da93c471893102c35dbe4116d43b0</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-10-30 11:38:54</sys_updated_on>
+        <sys_updated_on>2026-12-03 16:19:51</sys_updated_on>
         <template/>
         <when>after</when>
     </sys_script>

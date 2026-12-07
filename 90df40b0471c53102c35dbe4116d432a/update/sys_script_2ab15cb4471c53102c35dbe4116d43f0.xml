@@ -56,6 +56,11 @@
     if (current.operation() == "update" && !isHR) {
         var chg=[],fl=current.getElements();for(var q=0;q<fl.length;q++){var fn=fl[q].getName();if(fn.indexOf("u_")==0&&(""+current.getValue(fn))!=(""+previous.getValue(fn)))chg.push(fn);}
         if(chg.length==1&&chg[0]=="u_open_tasks"&&gs.getUser().hasRole("x_1925675_employ_0.it")){return;}
+        // One-use interviewer feedback authority: minted by the el_interviewer scorecard controller only after ownership, stage and pending-outcome checks pass and the scorecard row is saved. Allows exactly u_status_detail, consumed on use.
+        if(chg.length==1&&chg[0]=="u_status_detail"&&gs.getUser().hasRole("x_1925675_employ_0.interviewer")){var ivk="el_iv_feedback",expI=""+current.getUniqueValue(),gotI=""+gs.getSession().getClientData(ivk);gs.getSession().putClientData(ivk,"");if(gotI==expI){return;}}
+        
+        // One-use resume extraction authority: minted by the careers controller immediately before ElResumeExtraction runs for the just-uploaded resume. Allows exactly the resume extraction fields, consumed on use. Covers guest and signed-in applicants (neither holds the HR role).
+        var rset={"u_resume_text":1,"u_resume_extraction_status":1,"u_resume_extraction_error":1,"u_resume_attachment_id":1,"u_resume_extracted_on":1};var rok=chg.length>0;for(var r2=0;r2<chg.length;r2++){if(!rset[chg[r2]]){rok=false;}}if(rok){var rk="el_resume_write",expR=""+current.getUniqueValue(),gotR=""+gs.getSession().getClientData(rk);gs.getSession().putClientData(rk,"");if(gotR==expR){return;}}
         gs.addErrorMessage("This application has been submitted and can no longer be edited."); current.setAbortAction(true); return;
     }
     if(newStage=='offboarded'){var ck='el_exit_close',expectedClose=(''+gs.getUserID())+':'+current.getUniqueValue(),got=''+gs.getSession().getClientData(ck);gs.getSession().putClientData(ck,'');if(prevStage!='offboarding'||!isHR||got!=expectedClose||!new ElExitDemo().ready(current.getUniqueValue())){gs.addErrorMessage('Use HR exit closure after all returns and tasks.');current.setAbortAction(true);}return;}
@@ -87,7 +92,7 @@
         <sys_domain>global</sys_domain>
         <sys_domain_path>/</sys_domain_path>
         <sys_id>2ab15cb4471c53102c35dbe4116d43f0</sys_id>
-        <sys_mod_count>13</sys_mod_count>
+        <sys_mod_count>15</sys_mod_count>
         <sys_name>EL - Application transition guard</sys_name>
         <sys_overrides/>
         <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
@@ -95,7 +100,7 @@
         <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
         <sys_update_name>sys_script_2ab15cb4471c53102c35dbe4116d43f0</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-12-02 17:58:12</sys_updated_on>
+        <sys_updated_on>2026-12-03 11:18:55</sys_updated_on>
         <template/>
         <when>before</when>
     </sys_script>

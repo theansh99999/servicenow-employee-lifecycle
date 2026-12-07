@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_user_role">
+    <sys_user_role action="INSERT_OR_UPDATE">
+        <assignable_by/>
+        <can_delegate>true</can_delegate>
+        <description>Least-privilege web-service role for external Interview integration (el_interview REST API). No HR/IT console access.</description>
+        <elevated_privilege>false</elevated_privilege>
+        <federated_id>PKIJ6lZhlcrvfl652vmy5JlVEFqj44DavJl7gE/034s=</federated_id>
+        <grantable>true</grantable>
+        <includes_roles/>
+        <name>x_1925675_employ_0.interview_integration</name>
+        <scoped_admin>false</scoped_admin>
+        <suffix>interview_integration</suffix>
+        <sys_class_name>sys_user_role</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-12-06 20:05:38</sys_created_on>
+        <sys_id>caa5ca78478517502c35dbe4116d4310</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_1925675_employ_0.interview_integration</sys_name>
+        <sys_package display_value="Employee Lifecycle" source="x_1925675_employ_0">90df40b0471c53102c35dbe4116d432a</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Employee Lifecycle">90df40b0471c53102c35dbe4116d432a</sys_scope>
+        <sys_update_name>sys_user_role_caa5ca78478517502c35dbe4116d4310</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-12-06 20:05:38</sys_updated_on>
+    </sys_user_role>
+</record_update>
